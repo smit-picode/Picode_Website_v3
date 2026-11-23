@@ -41,7 +41,7 @@ function ModernizeScene() {
     <div className="relative grid w-full max-w-[30rem] grid-cols-1 items-center gap-3 sm:grid-cols-[0.8fr_auto_1.2fr]">
       <div className={cn(card, "bg-slate-100 p-3 font-mono text-[0.625rem] text-slate-500")}>
         <p className="flex justify-between">
-          <span>legacy.exe</span>
+          <span className="truncate">legacy.exe</span>
           <span>2009</span>
         </p>
         {[85, 60, 75, 50, 68].map((w, i) => (
@@ -60,7 +60,7 @@ function ModernizeScene() {
             />
           ))}
       </div>
-      <div className="relative grid grid-cols-2 gap-2">
+      <div className="relative grid grid-cols-1 gap-1.5 min-[385px]:grid-cols-2 sm:gap-2">
         {tiles.map((t, i) => (
           <motion.div
             key={t}
@@ -68,10 +68,10 @@ function ModernizeScene() {
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ delay: 0.1 + i * 0.08 }}
-            className={cn(card, "flex items-center gap-1.5 px-2.5 py-2 text-[0.6875rem] font-semibold", i === 5 && "bg-teal-50 text-teal-700")}
+            className={cn(card, "flex min-w-0 items-center gap-1 px-1.5 py-2 min-[385px]:px-2 text-[0.625rem] font-semibold sm:gap-1.5 sm:px-2.5 sm:text-[0.6875rem]", i === 5 && "bg-teal-50 text-teal-700")}
           >
-            {i === 5 ? <Bot className="size-3.5" aria-hidden /> : <span className="size-1.5 rounded-full bg-teal-500" />}
-            {t}
+            {i === 5 ? <Bot className="size-3.5 shrink-0" aria-hidden /> : <span className="size-1.5 shrink-0 rounded-full bg-teal-500" />}
+            <span className="truncate">{t}</span>
           </motion.div>
         ))}
         {!reduce && (

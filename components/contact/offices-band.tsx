@@ -6,7 +6,9 @@ import { motion, useInView, useReducedMotion } from "framer-motion";
 import { useTheme } from "next-themes";
 import { ArrowUpRight, Briefcase, Clock, LifeBuoy, Mail, MapPin, Navigation, Phone } from "lucide-react";
 import type { GlobePin, PointerRef } from "@/components/contact/globe-scene";
+import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
+import type { ContactContent } from "@/lib/content/page-content";
 import { mapsUrl, officeCode, type Office, type SiteSettings } from "@/lib/content/types";
 import { cn, replyWhen } from "@/lib/utils";
 import { clock, type TimeFormat } from "@/lib/format";
@@ -57,7 +59,17 @@ function useLocalTime(timezone: string) {
  * each office is a beacon with data streaming between them, and the office cards are
  * glass "node" panels. Ends in the footer's colour so the page closes seamlessly.
  */
-export function OfficesBand({ offices, settings, timeFormat = "12h" }: { offices: Office[]; settings: SiteSettings; timeFormat?: TimeFormat }) {
+export function OfficesBand({
+  offices,
+  settings,
+  timeFormat = "12h",
+  heading,
+}: {
+  offices: Office[];
+  settings: SiteSettings;
+  timeFormat?: TimeFormat;
+  heading: ContactContent["offices"];
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const near = useInView(ref, { once: true, margin: "500px" });
   const reduce = useReducedMotion();
@@ -123,13 +135,11 @@ export function OfficesBand({ offices, settings, timeFormat = "12h" }: { offices
 
       {/* Heading + live status strip */}
       <Container className="relative pb-4 pt-16 text-center sm:pt-20">
-        <Eyebrow center>Our offices</Eyebrow>
+        <Eyebrow center>{heading.eyebrow}</Eyebrow>
         <h2 className="mx-auto mt-5 max-w-3xl text-display-3">
-          Two hubs. <span className="text-gradient-primary">One codebase.</span>
+          <Accent text={heading.title} />
         </h2>
-        <p className="mx-auto mt-4 max-w-lg text-[0.9375rem] leading-relaxed text-gray-500">
-          Engineering from Bengaluru and Dubai, shipping around the clock. Click a hub to get directions.
-        </p>
+        {heading.description && <p className="mx-auto mt-4 max-w-lg text-[0.9375rem] leading-relaxed text-gray-500">{heading.description}</p>}
       </Container>
 
       {/* Planet + node cards */}

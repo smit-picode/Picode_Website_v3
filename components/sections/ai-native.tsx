@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AnimatePresence,
   animate,
@@ -13,12 +13,15 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { Bot, Check, Code2, GitMerge, Lightbulb, Loader2, PenTool, RefreshCw, Rocket, ShieldCheck, Sparkles, User, Users, type LucideIcon } from "lucide-react";
+import { Bot, Check, GitMerge, Loader2, RefreshCw, Sparkles, User, Users, type LucideIcon } from "lucide-react";
 import { Reveal } from "@/components/motion/primitives";
 import { CopilotBot, NeuralBackdrop, RisingSparks, RobotSvg, ScanBeam, STAGE_BG } from "@/components/sections/ai-copilot";
 import { ScrollHint, useAutoplay, useWheelSteps } from "@/components/motion/autoplay";
 import { ButtonLink } from "@/components/ui/button";
+import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
+import { iconByName } from "@/lib/content/icon-registry";
+import type { HomeContent } from "@/lib/content/page-content";
 import { cn } from "@/lib/utils";
 
 type Phase = {
@@ -34,85 +37,20 @@ type Phase = {
   story: { headline: string; you: string; team: string; copilot: string };
 };
 
-const phases: Phase[] = [
-  {
-    icon: Lightbulb,
-    title: "Discover",
-    text: "We dig into your problem, users and goals, and turn them into a clear, validated plan.",
-    ai: ["Synthesizing user interviews", "Mapping competitor features", "Drafting the product spec"],
-    outcome: "Clear scope & roadmap",
-    lanes: [3, 2, 3],
-    story: {
-      headline: 'It starts with your problem.',
-      you: 'You bring the problem and the people who feel it.',
-      team: 'We interview users and map what really matters.',
-      copilot: 'Reads every interview overnight and drafts the first spec.',
-    },
-  },
-  {
-    icon: PenTool,
-    title: "Design",
-    text: "Wireframes become clickable prototypes you can try with real users before we build.",
-    ai: ["Exploring layout variations", "Checking accessibility", "Assembling the prototype"],
-    outcome: "Clickable prototype",
-    lanes: [2, 3, 2],
-    story: {
-      headline: 'Then we make it real enough to click.',
-      you: 'You click through the flows and tell us what feels off.',
-      team: 'Designers turn the spec into a clickable prototype.',
-      copilot: 'Explores layout variations and checks every screen for accessibility.',
-    },
-  },
-  {
-    icon: Code2,
-    title: "Build",
-    text: "Senior engineers paired with AI copilots write clean, reviewed code, and you see progress every week.",
-    ai: ["Pairing on the checkout flow", "Reviewing the latest changes", "Optimizing performance"],
-    outcome: "Weekly working demos",
-    lanes: [1, 3, 3],
-    story: {
-      headline: 'Every week, something new works.',
-      you: 'You see a working demo every week.',
-      team: 'Senior engineers build it, properly reviewed.',
-      copilot: 'Pairs on the code and reviews every change before a human does.',
-    },
-  },
-  {
-    icon: ShieldCheck,
-    title: "Test",
-    text: "Automated tests, code review and security scans run on every change, so quality never slips.",
-    ai: ["Generating test cases", "Scanning for vulnerabilities", "Running the release checklist"],
-    outcome: "Secure, reliable release",
-    lanes: [1, 2, 3],
-    story: {
-      headline: 'We try to break it before your users can.',
-      you: 'You sign off a release you can trust.',
-      team: 'We test the flows that matter most to you.',
-      copilot: 'Writes the test cases and scans for vulnerabilities on every change.',
-    },
-  },
-  {
-    icon: Rocket,
-    title: "Launch & improve",
-    text: "We ship, monitor and keep improving. Real usage data shapes the next cycle.",
-    ai: ["Deploying to production", "Watching performance live", "Spotting what to improve next"],
-    outcome: "Live & always improving",
-    lanes: [2, 2, 3],
-    story: {
-      headline: 'Launch day is where it starts, not ends.',
-      you: 'Your users get the product.',
-      team: 'We ship, monitor and keep improving.',
-      copilot: 'Watches performance live and queues what to improve next.',
-    },
-  },
-];
+/** Phases come from the database (Admin → Pages → Home); always five, one per illustration. */
+const PhasesCtx = createContext<Phase[]>([]);
+const usePhases = () => useContext(PhasesCtx);
+const CopyCtx = createContext<HomeContent["lifecycle"] | null>(null);
+const useCopy = () => useContext(CopyCtx)!;
 
-const N = phases.length;
+const N = 5;
 const PHASE_SECONDS = 6;
 const LANES = ["You", "Picode team", "AI copilots"] as const;
 
 /** Interactive run sheet: used on smaller screens and when reduced motion is on. */
 function RunSheet() {
+  const phases = usePhases();
+  const copy = useCopy();
   const panelRef = useRef<HTMLDivElement>(null);
   const inView = useInView(panelRef, { amount: 0.35 });
   const reduce = useReducedMotion();
@@ -161,18 +99,15 @@ function RunSheet() {
         {/* Editorial header */}
         <Reveal className="grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-12">
           <div className="lg:col-span-7">
-            <Eyebrow>We are AI native</Eyebrow>
+            <Eyebrow>{copy.eyebrow}</Eyebrow>
             <h2 className="mt-6 text-display-3">
-              An <span className="text-gradient-primary">AI-Driven</span> Development Lifecycle
+              <Accent text={copy.title} />
             </h2>
           </div>
           <div className="lg:col-span-5">
-            <p className="text-body-md text-gray-500">
-              AI isn&apos;t a feature we bolt on. It&apos;s how we work. Every phase is augmented by intelligent
-              tooling, and every launch feeds the next cycle.
-            </p>
+            <p className="text-body-md text-gray-500">{copy.introCompact}</p>
             <ButtonLink href="/contact" size="lg" className="mt-6">
-              Start your project
+              {copy.ctaLabel}
             </ButtonLink>
           </div>
         </Reveal>
@@ -378,6 +313,7 @@ function AiTask({ task, at, local, still }: { task: string; at: number; local: M
 /* ------------------------------------------------------------------ */
 
 function Lane({ label, lane, active }: { label: string; lane: number; active: number }) {
+  const phases = usePhases();
   return (
     <>
       <span className="flex items-center gap-1.5 font-display text-xs font-semibold text-gray-600">
@@ -639,8 +575,14 @@ function useStoryMode() {
   return fits && !reduce;
 }
 
-export function AINativeSection() {
-  return useStoryMode() ? <AIStory /> : <RunSheet />;
+export function AINativeSection({ content }: { content: HomeContent["lifecycle"] }) {
+  const story = useStoryMode();
+  const phases: Phase[] = useMemo(() => content.phases.map((p) => ({ ...p, icon: iconByName(p.icon) })), [content.phases]);
+  return (
+    <CopyCtx.Provider value={content}>
+      <PhasesCtx.Provider value={phases}>{story ? <AIStory /> : <RunSheet />}</PhasesCtx.Provider>
+    </CopyCtx.Provider>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -659,6 +601,8 @@ const clampPos = (v: number) => Math.min(N - 0.001, Math.max(0, v));
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 function AIStory() {
+  const phases = usePhases();
+  const copy = useCopy();
   const sectionRef = useRef<HTMLElement>(null);
   // Plays itself chapter by chapter while on screen (no scroll-pinning).
   const auto = useAutoplay(sectionRef, { stops: CHAPTERS, hold: 6.5, travel: 0.7, drift: 0.9 });
@@ -702,15 +646,12 @@ function AIStory() {
             {/* header */}
             <div className="grid grid-cols-12 items-end gap-10">
               <div className="col-span-7">
-                <Eyebrow>We are AI native</Eyebrow>
+                <Eyebrow>{copy.eyebrow}</Eyebrow>
                 <h2 className="mt-4 text-display-3 !text-[clamp(2rem,3.2vw,3rem)] !leading-[1.08]">
-                  An <span className="text-gradient-primary">AI-Driven</span> Development Lifecycle
+                  <Accent text={copy.title} />
                 </h2>
               </div>
-              <p className="col-span-5 text-body-sm text-gray-500 xl:text-base">
-                Follow a project from first conversation to launch. Our people lead every step, and an AI copilot
-                works beside them the whole way.
-              </p>
+              <p className="col-span-5 text-body-sm text-gray-500 xl:text-base">{copy.intro}</p>
             </div>
 
             <div ref={stageRef} className="relative mt-8 flex min-h-0 flex-1 gap-6 xl:gap-8">
@@ -832,6 +773,7 @@ function CopilotNow({ tasks, local }: { tasks: string[]; local: MotionValue<numb
 
 /** The road the copilot travels, top to bottom: chapters are stops, and the line draws itself as you scroll. */
 function Journey({ pos, active, happy, onSelect }: { pos: MotionValue<number>; active: number; happy: boolean; onSelect: (i: number) => void }) {
+  const phases = usePhases();
   const roadRef = useRef<SVGPathElement>(null);
   const [geo, setGeo] = useState<{ len: number; stops: { x: number; y: number }[] } | null>(null);
 

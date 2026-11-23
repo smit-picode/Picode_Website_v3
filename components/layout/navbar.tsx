@@ -10,14 +10,15 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getLenis } from "@/components/motion/smooth-scroll";
 import { Container } from "@/components/ui/container";
 import { ButtonLink } from "@/components/ui/button";
-import { mainNav } from "@/lib/site";
+import type { NavItem } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Navbar() {
+/** Links come from the database (Admin → Pages → Navigation & footer). */
+export function Navbar({ nav: mainNav }: { nav: NavItem[] }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -57,7 +58,7 @@ export function Navbar() {
         <Container className="flex h-[4.5rem] items-center justify-between gap-4 lg:gap-6">
           <Logo priority className="h-8 sm:h-9" />
 
-          <nav aria-label="Main" className="hidden md:block">
+          <nav aria-label="Main" className="hidden lg:block">
             <ul className="flex items-center gap-1 rounded-full border border-gray-200/70 bg-surface/60 p-1 backdrop-blur">
               {mainNav.map((item) => {
                 const active = isActive(pathname, item.href);
@@ -103,7 +104,7 @@ export function Navbar() {
               aria-expanded={open}
               aria-controls="mobile-menu"
               aria-label={open ? "Close menu" : "Open menu"}
-              className="inline-flex size-10 items-center justify-center rounded-full border border-gray-200 bg-surface/80 text-gray-800 transition-colors hover:bg-gray-50 md:hidden"
+              className="inline-flex size-10 items-center justify-center rounded-full border border-gray-200 bg-surface/80 text-gray-800 transition-colors hover:bg-gray-50 lg:hidden"
             >
               {open ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
@@ -120,7 +121,7 @@ export function Navbar() {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             data-lenis-prevent
-            className="h-[calc(100dvh-4.5rem)] overflow-y-auto border-b border-gray-200/70 bg-background/95 backdrop-blur-xl md:hidden"
+            className="h-[calc(100dvh-4.5rem)] overflow-y-auto border-b border-gray-200/70 bg-background/95 backdrop-blur-xl lg:hidden"
           >
             <Container className="py-6">
               <nav aria-label="Mobile">

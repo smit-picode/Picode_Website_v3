@@ -34,7 +34,7 @@ export function JarvisLauncher({ whatsapp, responseTime }: { whatsapp: string; r
 
   // Load the chat bundle shortly after the page settles, so the first open is instant.
   useEffect(() => {
-    const t = window.setTimeout(() => void import("@/components/jarvis/jarvis-panel"), 2500);
+    const t = window.setTimeout(() => void import("@/components/jarvis/jarvis-panel").then((m) => m.loadAssistantContent().catch(() => undefined)), 2500);
     return () => window.clearTimeout(t);
   }, []);
 

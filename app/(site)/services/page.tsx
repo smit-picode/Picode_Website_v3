@@ -4,6 +4,8 @@ import { EngagementModels, ServicesCta, ServicesFaq } from "@/components/service
 import { IndustriesExplorer } from "@/components/services/industries";
 import { ServiceChapters } from "@/components/services/service-chapters";
 import { ServicesHero } from "@/components/services/services-hero";
+import { visibleServicesContent } from "@/lib/content/services-content";
+import { getPageContent } from "@/lib/server/page-content";
 import { getServicesContent } from "@/lib/server/site-content";
 
 export const metadata: Metadata = {
@@ -16,14 +18,16 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function ServicesPage() {
-  const content = await getServicesContent();
+  const [content, copy] = await Promise.all([getServicesContent(), getPageContent("servicesPage")]);
+  // Sections switched off in Admin → Services aren't rendered at all.
+  const show = content.sections;
   return (
-    <ServicesContentProvider content={content}>
+    <ServicesContentProvider content={visibleServicesContent(content)} copy={copy}>
       <ServicesHero />
-      <ServiceChapters />
-      <IndustriesExplorer />
-      <EngagementModels />
-      <ServicesFaq />
+      {show.services && <ServiceChapters />}
+      {show.industries && <IndustriesExplorer />}
+      {show.engagements && <EngagementModels />}
+      {show.faqs && <ServicesFaq />}
       <ServicesCta />
     </ServicesContentProvider>
   );

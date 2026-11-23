@@ -5,10 +5,11 @@ import { BackToTop, FooterWordmark } from "@/components/layout/footer-extras";
 import { Container } from "@/components/ui/container";
 import { CountryBadge } from "@/components/ui/country-badge";
 import { getOffices, getPublicSettings } from "@/lib/server/store";
-import { footerNav } from "@/lib/site";
+import { getPageContent } from "@/lib/server/page-content";
 
 export async function Footer() {
-  const [offices, settings] = await Promise.all([getOffices(), getPublicSettings()]);
+  const [offices, settings, site] = await Promise.all([getOffices(), getPublicSettings(), getPageContent("site")]);
+  const footerNav = site.footer.groups;
   const year = new Date().getFullYear();
 
   return (
@@ -27,10 +28,7 @@ export async function Footer() {
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Logo className="h-10" />
-            <p className="mt-6 max-w-sm text-body-sm">
-              An AI-native software engineering company. We design, build and scale digital
-              products that accelerate your growth.
-            </p>
+            <p className="mt-6 max-w-sm text-body-sm">{site.footer.description}</p>
             <div className="mt-8 space-y-3 text-sm">
               {settings.generalEmail && (
               <a

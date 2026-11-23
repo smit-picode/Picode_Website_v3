@@ -24,9 +24,12 @@ export async function getServicesContent(): Promise<ServicesContent> {
 }
 
 /** Whether the admin has saved custom services content (vs. using the defaults). */
+/** Whether the stored services content differs from the built-in copy. */
 export async function servicesContentIsCustom() {
-  const { rowCount } = await query("SELECT 1 FROM site_content WHERE key = 'services'");
-  return Boolean(rowCount);
+  const { rows } = await query<{ same: boolean }>("SELECT data = $1::jsonb AS same FROM site_content WHERE key = 'services'", [
+    JSON.stringify(defaultServicesContent()),
+  ]);
+  return rows[0] ? !rows[0].same : false;
 }
 
 export async function saveServicesContent(content: ServicesContent) {
@@ -37,6 +40,7 @@ export async function saveServicesContent(content: ServicesContent) {
   );
 }
 
+/** Puts the built-in copy back into the database. */
 export async function resetServicesContent() {
-  await query("DELETE FROM site_content WHERE key = 'services'");
+  await saveServicesContent(defaultServicesContent());
 }

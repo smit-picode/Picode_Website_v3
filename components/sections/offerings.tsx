@@ -1,37 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   BrainCircuit,
-  ChartNoAxesCombined,
   Check,
   Cloud,
   Database,
   Mail,
   MousePointer2,
-  PenTool,
   ShieldCheck,
-  Smartphone,
   Sparkles,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { Tilt } from "@/components/motion/primitives";
 import { ScrollHint, useAutoplay, useWheelSteps } from "@/components/motion/autoplay";
 import { useScrollActiveIntoView } from "@/components/motion/use-scroll-active-into-view";
 import { Container, Eyebrow } from "@/components/ui/container";
+import { iconByName } from "@/lib/content/icon-registry";
+import type { HomeContent, OFFERING_SCENES } from "@/lib/content/page-content";
 import { cn } from "@/lib/utils";
 
-type Offering = {
+/** One offering as stored in the database (Admin → Pages → Home), with its icon and animation resolved. */
+type Offering = Omit<HomeContent["offerings"]["items"][number], "icon" | "scene"> & {
   icon: LucideIcon;
-  /** Completes "…apps that will ___". */
-  will: string;
-  title: string;
-  description: string;
-  points: string[];
   Scene: () => JSX.Element;
 };
 
@@ -462,71 +456,27 @@ function CloudScene() {
   );
 }
 
-const offerings: Offering[] = [
-  {
-    icon: BrainCircuit,
-    will: "Think for themselves",
-    title: "Agentic Modernization",
-    description:
-      "Give the systems you already have an AI upgrade. We add intelligent agents that take over decisions and busywork — no risky rewrite, no downtime.",
-    points: ["Modernize legacy software", "AI agents & copilots", "Step-by-step, zero downtime"],
-    Scene: ModernizeScene,
-  },
-  {
-    icon: Smartphone,
-    will: "Work everywhere",
-    title: "Custom Web & Mobile Apps",
-    description:
-      "One great product on every screen. We design and build fast, accessible websites and iOS & Android apps your customers actually enjoy using.",
-    points: ["Websites & web apps", "iOS & Android apps", "Built to grow with you"],
-    Scene: AppsScene,
-  },
-  {
-    icon: Workflow,
-    will: "Run on autopilot",
-    title: "Workflow Automation",
-    description:
-      "Hand repetitive work over to software. We connect your tools and automate everyday processes, so your team saves hours and makes fewer mistakes.",
-    points: ["Automate manual tasks", "AI-powered workflows", "Connect the tools you use"],
-    Scene: AutomationScene,
-  },
-  {
-    icon: ChartNoAxesCombined,
-    will: "See what's coming",
-    title: "Data-Driven Apps",
-    description:
-      "Turn scattered data into clear answers — live dashboards, reports that build themselves and forecasts that help you plan ahead.",
-    points: ["Live dashboards", "Smart forecasting", "One source of truth"],
-    Scene: DataScene,
-  },
-  {
-    icon: PenTool,
-    will: "Delight every user",
-    title: "Product Strategy & Design",
-    description:
-      "Start with the right product. We work alongside you to understand your users, shape the idea and design interfaces people love to use.",
-    points: ["Discovery workshops", "UX research & testing", "Clickable prototypes"],
-    Scene: DesignScene,
-  },
-  {
-    icon: Cloud,
-    will: "Scale effortlessly",
-    title: "Cloud & DevOps",
-    description:
-      "Infrastructure that just works. Secure, cost-efficient cloud setups with automated releases, so you can grow without worrying about downtime.",
-    points: ["AWS · Google Cloud · Azure", "Automated releases", "24/7 monitoring"],
-    Scene: CloudScene,
-  },
-];
 
-const COUNT = offerings.length;
-const STOPS = offerings.map((_, i) => i);
+const SCENES: Record<(typeof OFFERING_SCENES)[number], () => JSX.Element> = {
+  modernize: ModernizeScene,
+  apps: AppsScene,
+  automation: AutomationScene,
+  data: DataScene,
+  design: DesignScene,
+  cloud: CloudScene,
+};
 
 /* ------------------------------------------------------------------ */
 /* Section                                                              */
 /* ------------------------------------------------------------------ */
 
-export function OfferingsSection() {
+export function OfferingsSection({ content }: { content: HomeContent["offerings"] }) {
+  const offerings: Offering[] = useMemo(
+    () => content.items.map((o) => ({ ...o, icon: iconByName(o.icon), Scene: SCENES[o.scene] ?? AppsScene })),
+    [content.items],
+  );
+  const COUNT = offerings.length;
+  const STOPS = useMemo(() => offerings.map((_, i) => i), [offerings]);
   const sectionRef = useRef<HTMLElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // Advances on its own every few seconds; tabs, arrows and the controls jump directly.
@@ -573,9 +523,9 @@ export function OfferingsSection() {
           <Container className="relative grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
             {/* Left: sentence + picker */}
             <div className="min-w-0 lg:col-span-5">
-              <Eyebrow>Core offerings</Eyebrow>
+              <Eyebrow>{content.eyebrow}</Eyebrow>
               <h2 className="mt-5 text-display-3 !leading-[1.08] lg:!text-[clamp(2rem,3.4vw,3rem)]">
-                We support you by developing apps that will{" "}
+                {content.lead}{" "}
                 <span className="relative block min-h-[2.3em]">
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.span

@@ -1,109 +1,93 @@
 import "server-only";
 
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { defaultCaseStudies, defaultOffices, defaultSettings } from "@/lib/content/defaults";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/lib/format";
 import type { StoredSmtp } from "@/lib/content/mail";
-import { OPTIONAL_SETTINGS, type CaseStudy, type Inquiry, type InquiryStatus, type Office, type SiteSettings } from "@/lib/content/types";
+import { OPTIONAL_SETTINGS, type CaseStudy, type Inquiry, type InquiryStatus, type Office, type SiteSettings, withCaseStudyDefaults } from "@/lib/content/types";
+import { query, transaction } from "@/lib/server/db";
 
 /**
- * Tiny JSON-file data store.
+ * Site data in PostgreSQL: offices, contact settings, preferences, SMTP settings,
+ * inquiries and case studies. Records are stored as JSONB documents (validated by the
+ * zod schemas in lib/content/types before they're written), with the columns we sort or
+ * filter on kept alongside. Data from the old JSON file (data/db.json) is imported once,
+ * automatically — see lib/server/store-migrate.ts.
  *
- * Perfect for a single long-running Node server (`next start`, Docker, VPS).
- * On serverless hosts (Vercel/Netlify) the filesystem is read-only/ephemeral —
- * swap these functions for a real database (Postgres, Supabase, Turso…);
- * every caller goes through this module, so nothing else needs to change.
+ * Public reads fall back to the built-in defaults if the database is unreachable, so the
+ * website still renders; admin writes surface the error.
  */
-type Database = {
-  offices: Office[];
-  settings: SiteSettings;
-  preferences: Preferences;
-  inquiries: Inquiry[];
-  caseStudies: CaseStudy[];
-  /** Email (SMTP) settings from Admin → Settings. Never exported. */
-  smtp?: StoredSmtp;
-};
 
-const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
-const DB_FILE = path.join(DATA_DIR, "db.json");
-
-function seed(): Database {
-  return {
-    offices: structuredClone(defaultOffices),
-    settings: structuredClone(defaultSettings),
-    preferences: { ...DEFAULT_PREFERENCES },
-    inquiries: [],
-    caseStudies: structuredClone(defaultCaseStudies),
-  };
-}
-
-async function readDb(): Promise<Database> {
+async function fallback<T>(label: string, read: () => Promise<T>, otherwise: () => T): Promise<T> {
   try {
-    const raw = await fs.readFile(DB_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Partial<Database>;
-    const base = seed();
-    return {
-      offices: parsed.offices ?? base.offices,
-      settings: { ...base.settings, ...parsed.settings, show: { ...base.settings.show, ...parsed.settings?.show } },
-      preferences: { ...base.preferences, ...parsed.preferences },
-      smtp: parsed.smtp,
-      inquiries: parsed.inquiries ?? [],
-      caseStudies: parsed.caseStudies ?? base.caseStudies,
-    };
+    return await read();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return seed();
-    throw error;
+    console.error(`[store] Could not load ${label}; using defaults.`, error);
+    return otherwise();
   }
 }
 
-/** Serialise writes so concurrent requests can't clobber each other. */
-let writeQueue: Promise<unknown> = Promise.resolve();
+/* ------------------------- Key/value documents ------------------------- */
 
-function mutate<T>(fn: (db: Database) => T | Promise<T>): Promise<T> {
-  const run = writeQueue.then(async () => {
-    const db = await readDb();
-    const result = await fn(db);
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const tmp = `${DB_FILE}.${process.pid}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(db, null, 2), "utf8");
-    await fs.rename(tmp, DB_FILE); // atomic replace
-    return result;
-  });
-  writeQueue = run.catch(() => undefined);
-  return run;
+async function getDoc<T>(key: string): Promise<T | undefined> {
+  const { rows } = await query<{ data: T }>("SELECT data FROM site_content WHERE key = $1", [key]);
+  return rows[0]?.data;
+}
+
+async function setDoc(key: string, data: unknown) {
+  await query(
+    `INSERT INTO site_content (key, data, updated_at) VALUES ($1, $2::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+    [key, JSON.stringify(data)],
+  );
 }
 
 /* ----------------------------- Offices ----------------------------- */
 
-export async function getOffices(): Promise<Office[]> {
-  const { offices } = await readDb();
+const sortOffices = (offices: Office[]) =>
   // HQ first, then alphabetical.
-  return [...offices].sort(
-    (a, b) => Number(b.isHeadquarters) - Number(a.isHeadquarters) || a.city.localeCompare(b.city),
+  [...offices].sort((a, b) => Number(b.isHeadquarters) - Number(a.isHeadquarters) || a.city.localeCompare(b.city));
+
+export async function getOffices(): Promise<Office[]> {
+  return fallback(
+    "offices",
+    async () => sortOffices((await query<{ data: Office }>("SELECT data FROM offices")).rows.map((r) => r.data)),
+    () => sortOffices(structuredClone(defaultOffices)),
   );
 }
 
-export function upsertOffice(office: Office) {
-  return mutate((db) => {
-    if (office.isHeadquarters) db.offices.forEach((o) => (o.isHeadquarters = false));
-    const i = db.offices.findIndex((o) => o.id === office.id);
-    if (i >= 0) db.offices[i] = office;
-    else db.offices.push(office);
-    return office;
+export async function upsertOffice(office: Office) {
+  await transaction(async (c) => {
+    if (office.isHeadquarters) {
+      await c.query(
+        `UPDATE offices SET data = jsonb_set(data, '{isHeadquarters}', 'false'), updated_at = now()
+          WHERE id <> $1 AND (data->>'isHeadquarters')::boolean`,
+        [office.id],
+      );
+    }
+    await c.query(
+      `INSERT INTO offices (id, data, updated_at) VALUES ($1, $2::jsonb, now())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+      [office.id, JSON.stringify(office)],
+    );
   });
+  return office;
 }
 
-export function deleteOffice(id: string) {
-  return mutate((db) => {
-    db.offices = db.offices.filter((o) => o.id !== id);
-  });
+export async function deleteOffice(id: string) {
+  await query("DELETE FROM offices WHERE id = $1", [id]);
 }
 
 /* ----------------------------- Settings ---------------------------- */
 
 export async function getSettings(): Promise<SiteSettings> {
-  return (await readDb()).settings;
+  return fallback(
+    "contact settings",
+    async () => {
+      const s = await getDoc<Partial<SiteSettings>>("contact_settings");
+      return { ...defaultSettings, ...s, show: { ...defaultSettings.show, ...s?.show } };
+    },
+    () => structuredClone(defaultSettings),
+  );
 }
 
 /**
@@ -124,161 +108,216 @@ export async function getWhatsAppNumber(): Promise<string> {
   return s.whatsapp || (offices.find((o) => o.isHeadquarters) ?? offices[0])?.phone || "";
 }
 
-export function saveSettings(settings: SiteSettings) {
-  return mutate((db) => {
-    db.settings = settings;
-    return settings;
-  });
+export async function saveSettings(settings: SiteSettings) {
+  await setDoc("contact_settings", settings);
+  return settings;
 }
 
 /* --------------------------- Preferences --------------------------- */
 
 export async function getPreferences(): Promise<Preferences> {
-  return (await readDb()).preferences;
+  return fallback(
+    "preferences",
+    async () => ({ ...DEFAULT_PREFERENCES, ...(await getDoc<Partial<Preferences>>("preferences")) }),
+    () => ({ ...DEFAULT_PREFERENCES }),
+  );
 }
 
-export function savePreferences(preferences: Preferences) {
-  return mutate((db) => {
-    db.preferences = preferences;
-  });
+export async function savePreferences(preferences: Preferences) {
+  await setDoc("preferences", preferences);
 }
 
 /* ------------------------------ Email ------------------------------ */
 
 export async function getSmtp(): Promise<StoredSmtp | undefined> {
-  return (await readDb()).smtp;
+  return getDoc<StoredSmtp>("smtp");
 }
 
-export function saveSmtp(smtp: StoredSmtp) {
-  return mutate((db) => {
-    db.smtp = smtp;
-  });
-}
-
-/* ------------------------ Export / import -------------------------- */
-
-export type StoreSnapshot = Pick<Database, "settings" | "preferences" | "offices" | "caseStudies" | "inquiries">;
-
-export async function readStoreSnapshot(): Promise<StoreSnapshot> {
-  const { settings, preferences, offices, caseStudies, inquiries } = await readDb();
-  return { settings, preferences, offices, caseStudies, inquiries };
-}
-
-type WithId = { id: string };
-function mergeById<T extends WithId>(current: T[], incoming: T[]) {
-  const out = [...current];
-  for (const item of incoming) {
-    const i = out.findIndex((c) => c.id === item.id);
-    if (i >= 0) out[i] = item;
-    else out.push(item);
-  }
-  return out;
-}
-
-/**
- * Applies imported data to the JSON store in one write. "merge" adds new records and
- * updates ones with the same id; "replace" swaps each provided collection wholesale.
- */
-export function importStoreData(data: Partial<StoreSnapshot>, mode: "merge" | "replace") {
-  return mutate((db) => {
-    if (data.settings) db.settings = data.settings;
-    if (data.preferences) db.preferences = data.preferences;
-    if (data.offices) {
-      db.offices = mode === "replace" ? data.offices : mergeById(db.offices, data.offices);
-      // Exactly one headquarters at most.
-      let seenHq = false;
-      for (const o of [...db.offices].reverse()) {
-        if (o.isHeadquarters && seenHq) o.isHeadquarters = false;
-        else if (o.isHeadquarters) seenHq = true;
-      }
-    }
-    if (data.caseStudies) {
-      db.caseStudies = mode === "replace" ? data.caseStudies : mergeById(db.caseStudies, data.caseStudies);
-      [...db.caseStudies].sort((a, b) => a.order - b.order).forEach((c, k) => (c.order = k));
-    }
-    if (data.inquiries) {
-      db.inquiries = mode === "replace" ? data.inquiries : mergeById(db.inquiries, data.inquiries);
-      if (db.inquiries.length > 5_000) db.inquiries.splice(0, db.inquiries.length - 5_000);
-    }
-  });
+export async function saveSmtp(smtp: StoredSmtp) {
+  await setDoc("smtp", smtp);
 }
 
 /* ---------------------------- Inquiries ---------------------------- */
 
+const MAX_INQUIRIES = 5_000;
+
 export async function listInquiries(): Promise<Inquiry[]> {
-  const { inquiries } = await readDb();
-  return [...inquiries].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+  const { rows } = await query<{ data: Inquiry; status: InquiryStatus }>("SELECT data, status FROM inquiries ORDER BY received_at DESC");
+  return rows.map((r) => ({ ...r.data, status: r.status }));
 }
 
-export function addInquiry(inquiry: Inquiry) {
-  return mutate((db) => {
-    db.inquiries.push(inquiry);
-    // Keep the file bounded.
-    if (db.inquiries.length > 5_000) db.inquiries.splice(0, db.inquiries.length - 5_000);
-    return inquiry;
+async function writeInquiries(items: Inquiry[], onConflict: "update" | "skip") {
+  if (!items.length) return;
+  await transaction(async (c) => {
+    for (const q of items) {
+      await c.query(
+        `INSERT INTO inquiries (id, data, status, received_at) VALUES ($1, $2::jsonb, $3, $4)
+         ON CONFLICT (id) DO ${onConflict === "update" ? "UPDATE SET data = EXCLUDED.data, status = EXCLUDED.status, received_at = EXCLUDED.received_at" : "NOTHING"}`,
+        [q.id, JSON.stringify(q), q.status, q.receivedAt],
+      );
+    }
+    // Keep the table bounded (oldest go first).
+    await c.query("DELETE FROM inquiries WHERE id IN (SELECT id FROM inquiries ORDER BY received_at DESC OFFSET $1)", [MAX_INQUIRIES]);
   });
 }
 
-export function setInquiryStatus(id: string, status: InquiryStatus) {
-  return mutate((db) => {
-    const item = db.inquiries.find((q) => q.id === id);
-    if (item) item.status = status;
-  });
+export async function addInquiry(inquiry: Inquiry) {
+  await writeInquiries([inquiry], "skip");
+  return inquiry;
 }
 
-export function deleteInquiry(id: string) {
-  return mutate((db) => {
-    db.inquiries = db.inquiries.filter((q) => q.id !== id);
-  });
+export async function setInquiryStatus(id: string, status: InquiryStatus) {
+  await query("UPDATE inquiries SET status = $2, data = jsonb_set(data, '{status}', to_jsonb($2::text)) WHERE id = $1", [id, status]);
+}
+
+export async function deleteInquiry(id: string) {
+  await query("DELETE FROM inquiries WHERE id = $1", [id]);
 }
 
 /* --------------------------- Case studies --------------------------- */
 
 const byOrder = (a: CaseStudy, b: CaseStudy) => a.order - b.order || a.name.localeCompare(b.name);
+type StudyRow = { data: CaseStudy; sort_order: number };
+const fromRow = (r: StudyRow) => withCaseStudyDefaults({ ...r.data, order: r.sort_order });
+
+async function readCaseStudies(): Promise<CaseStudy[]> {
+  const { rows } = await query<StudyRow>("SELECT data, sort_order FROM case_studies");
+  return rows.map(fromRow).sort(byOrder);
+}
 
 export async function getCaseStudies({ publishedOnly = false } = {}): Promise<CaseStudy[]> {
-  const { caseStudies } = await readDb();
-  return caseStudies.filter((c) => !publishedOnly || c.published).sort(byOrder);
+  const all = publishedOnly
+    ? await fallback("case studies", readCaseStudies, () => structuredClone(defaultCaseStudies).map(withCaseStudyDefaults))
+    : await readCaseStudies();
+  return all.filter((c) => !publishedOnly || c.published);
 }
 
 export async function getCaseStudy(id: string): Promise<CaseStudy | undefined> {
-  return (await readDb()).caseStudies.find((c) => c.id === id);
+  const { rows } = await query<StudyRow>("SELECT data, sort_order FROM case_studies WHERE id = $1", [id]);
+  return rows[0] ? fromRow(rows[0]) : undefined;
 }
 
 /** Returns the previous version, so replaced uploads can be cleaned up. */
-export function upsertCaseStudy(study: CaseStudy) {
-  return mutate((db) => {
-    const i = db.caseStudies.findIndex((c) => c.id === study.id);
-    const previous = i >= 0 ? db.caseStudies[i] : undefined;
-    if (previous) db.caseStudies[i] = { ...study, order: previous.order };
-    else db.caseStudies.push({ ...study, order: Math.max(-1, ...db.caseStudies.map((c) => c.order)) + 1 });
+export async function upsertCaseStudy(study: CaseStudy) {
+  return transaction(async (c) => {
+    const prev = await c.query<StudyRow>("SELECT data, sort_order FROM case_studies WHERE id = $1 FOR UPDATE", [study.id]);
+    const previous = prev.rows[0] ? fromRow(prev.rows[0]) : undefined;
+    let order = previous?.order;
+    if (order === undefined) {
+      const { rows } = await c.query<{ n: number }>("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM case_studies");
+      order = Number(rows[0]?.n ?? 0);
+    }
+    const next = { ...study, order };
+    await c.query(
+      `INSERT INTO case_studies (id, data, sort_order, updated_at) VALUES ($1, $2::jsonb, $3, now())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, sort_order = EXCLUDED.sort_order, updated_at = now()`,
+      [next.id, JSON.stringify(next), order],
+    );
     return previous;
   });
 }
 
-export function deleteCaseStudy(id: string) {
-  return mutate((db) => {
-    const removed = db.caseStudies.find((c) => c.id === id);
-    db.caseStudies = db.caseStudies.filter((c) => c.id !== id);
-    return removed;
+export async function deleteCaseStudy(id: string) {
+  const { rows } = await query<{ data: CaseStudy }>("DELETE FROM case_studies WHERE id = $1 RETURNING data", [id]);
+  return rows[0]?.data;
+}
+
+async function writeOrder(list: CaseStudy[]) {
+  await transaction(async (c) => {
+    for (const [k, s] of list.entries()) {
+      await c.query("UPDATE case_studies SET sort_order = $2, data = jsonb_set(data, '{order}', to_jsonb($2::int)) WHERE id = $1", [s.id, k]);
+    }
   });
 }
 
 /** Swap a study with its neighbour in the display order. */
-export function moveCaseStudy(id: string, direction: -1 | 1) {
-  return mutate((db) => {
-    const list = [...db.caseStudies].sort(byOrder);
-    const i = list.findIndex((c) => c.id === id);
-    const j = i + direction;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j]!, list[i]!];
-    list.forEach((c, k) => (c.order = k));
-    db.caseStudies = list;
-  });
+export async function moveCaseStudy(id: string, direction: -1 | 1) {
+  const list = await readCaseStudies();
+  const i = list.findIndex((c) => c.id === id);
+  const j = i + direction;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j]!, list[i]!];
+  await writeOrder(list);
 }
 
 /** Every uploaded file still referenced by content (used to clean up orphans). */
 export async function referencedMedia(): Promise<Set<string>> {
-  const { caseStudies } = await readDb();
-  return new Set(caseStudies.flatMap((c) => [c.logo, c.desktopImage, c.mobileImage]).filter(Boolean));
+  const studies = await readCaseStudies();
+  return new Set(studies.flatMap((c) => [c.logo, c.desktopImage, c.mobileImage]).filter(Boolean));
+}
+
+/* ------------------------ Export / import -------------------------- */
+
+export type StoreSnapshot = {
+  settings: SiteSettings;
+  preferences: Preferences;
+  offices: Office[];
+  caseStudies: CaseStudy[];
+  inquiries: Inquiry[];
+};
+
+export async function readStoreSnapshot(): Promise<StoreSnapshot> {
+  const [settings, preferences, offices, caseStudies, inquiries] = await Promise.all([
+    getSettings(),
+    getPreferences(),
+    getOffices(),
+    readCaseStudies(),
+    listInquiries(),
+  ]);
+  return { settings, preferences, offices, caseStudies, inquiries };
+}
+
+/**
+ * Applies imported data. "merge" adds new records and updates ones with the same id;
+ * "replace" swaps each provided collection wholesale.
+ */
+export async function importStoreData(data: Partial<StoreSnapshot>, mode: "merge" | "replace") {
+  if (data.settings) await saveSettings(data.settings);
+  if (data.preferences) await savePreferences(data.preferences);
+
+  if (data.offices) {
+    // At most one headquarters (the last one in the file wins).
+    const incoming = structuredClone(data.offices);
+    let seenHq = false;
+    for (const o of [...incoming].reverse()) {
+      if (o.isHeadquarters && seenHq) o.isHeadquarters = false;
+      else if (o.isHeadquarters) seenHq = true;
+    }
+    await transaction(async (c) => {
+      if (mode === "replace") await c.query("DELETE FROM offices");
+      else if (seenHq) await c.query("UPDATE offices SET data = jsonb_set(data, '{isHeadquarters}', 'false')");
+      for (const o of incoming) {
+        await c.query(
+          `INSERT INTO offices (id, data, updated_at) VALUES ($1, $2::jsonb, now())
+           ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+          [o.id, JSON.stringify(o)],
+        );
+      }
+    });
+  }
+
+  if (data.caseStudies) {
+    const merged = mode === "replace" ? [] : await readCaseStudies();
+    for (const s of data.caseStudies) {
+      const i = merged.findIndex((c) => c.id === s.id);
+      if (i >= 0) merged[i] = s;
+      else merged.push(s);
+    }
+    merged.sort(byOrder).forEach((c, k) => (c.order = k));
+    await transaction(async (c) => {
+      if (mode === "replace") await c.query("DELETE FROM case_studies");
+      for (const s of merged) {
+        await c.query(
+          `INSERT INTO case_studies (id, data, sort_order, updated_at) VALUES ($1, $2::jsonb, $3, now())
+           ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, sort_order = EXCLUDED.sort_order, updated_at = now()`,
+          [s.id, JSON.stringify(s), s.order],
+        );
+      }
+    });
+  }
+
+  if (data.inquiries) {
+    if (mode === "replace") await query("DELETE FROM inquiries");
+    await writeInquiries(data.inquiries, "update");
+  }
 }

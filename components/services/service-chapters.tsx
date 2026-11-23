@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, TrendingUp } from "lucide-react";
 import { Reveal } from "@/components/motion/primitives";
 import { SERVICE_STAGE as STAGE, ServiceScene } from "@/components/services/service-scenes";
+import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
 import { useServicesContent } from "@/components/services/content-context";
 import type { Service } from "@/lib/content/services";
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 
 export function ServiceChapters() {
-  const { services } = useServicesContent();
+  const { services, copy } = useServicesContent();
   const [active, setActive] = useState(services[0]?.id ?? "");
 
   // Highlight the service whose chapter is in the middle of the viewport.
@@ -32,14 +33,11 @@ export function ServiceChapters() {
     <section id="services" className="relative bg-surface-muted py-20 lg:py-28">
       <Container>
         <Reveal className="max-w-3xl">
-          <Eyebrow>What we do</Eyebrow>
+          <Eyebrow>{copy.chapters.eyebrow}</Eyebrow>
           <h2 className="mt-5 text-display-3">
-            Core services, <span className="text-gradient-primary">built around outcomes.</span>
+            <Accent text={copy.chapters.title} />
           </h2>
-          <p className="mt-4 text-body-md text-gray-500">
-            Each service can stand alone, but they work best together: modernize the core, build the experience,
-            automate the work and measure what matters.
-          </p>
+          {copy.chapters.description && <p className="mt-4 text-body-md text-gray-500">{copy.chapters.description}</p>}
         </Reveal>
 
         <div className="mt-14 grid gap-12 lg:grid-cols-[15rem_1fr] lg:gap-14 xl:grid-cols-[17rem_1fr]">
@@ -120,8 +118,8 @@ function Chapter({ service: s, index }: { service: Service; index: number }) {
       </Reveal>
 
       {/* business value: a pull-quote and three outcomes */}
-      <Reveal className="mt-12 grid gap-8 lg:grid-cols-[11rem_1fr] lg:gap-10">
-        <p className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-gray-500 lg:items-start lg:pt-2">
+      <Reveal className="mt-12 grid gap-8 xl:grid-cols-[11rem_1fr] xl:gap-10">
+        <p className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-gray-500 xl:items-start xl:pt-2">
           <TrendingUp className="size-4 text-primary-strong" aria-hidden /> Business value
         </p>
         <div>
@@ -141,8 +139,8 @@ function Chapter({ service: s, index }: { service: Service; index: number }) {
       </Reveal>
 
       {/* capabilities: an editorial numbered list */}
-      <div className="mt-12 grid gap-8 lg:grid-cols-[11rem_1fr] lg:gap-10">
-        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-gray-500 lg:pt-6">Key capabilities</p>
+      <div className="mt-12 grid gap-8 xl:grid-cols-[11rem_1fr] xl:gap-10">
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-gray-500 xl:pt-6">Key capabilities</p>
         <div>
           <ol className="grid border-t border-gray-900/80 sm:grid-cols-2 sm:gap-x-10 dark:border-gray-300">
             {s.capabilities.map((c, k) => (

@@ -18,9 +18,13 @@ import { LEGAL_KEYS, LEGAL_LABEL, LEGAL_PATH, legalDocSchema } from "@/lib/conte
 import { resetLegalDocument, saveLegalDocument } from "@/lib/server/legal-content";
 import { DATE_FORMATS, TIME_FORMATS } from "@/lib/format";
 import { smtpFormSchema } from "@/lib/content/mail";
+import { blogFormSchema } from "@/lib/content/blog";
+import { deletePost, savePost, setPostPublished, slugTaken } from "@/lib/server/blog";
 import { sendTestEmail } from "@/lib/server/inquiry-email";
 import { seal } from "@/lib/server/secret-box";
 import { resetServicesContent, saveServicesContent } from "@/lib/server/site-content";
+import { PAGE_KEYS, PAGE_LABELS, PAGE_SCHEMAS } from "@/lib/content/page-content";
+import { getPageContent, resetPageContent, savePageContent } from "@/lib/server/page-content";
 import {
   deleteApplication,
   deleteJob,
@@ -216,6 +220,10 @@ export async function saveCaseStudyAction(_prev: FormState, formData: FormData):
   }
 
   const name = text("name");
+  const list = (key: string) => [...new Set(text(key).split(",").map((v) => v.trim()).filter(Boolean))];
+  const facts = [0, 1, 2]
+    .map((i) => ({ value: text(`fact${i}Value`).trim(), label: text(`fact${i}Label`).trim() }))
+    .filter((f) => f.value || f.label);
   const parsed = caseStudySchema.safeParse({
     id: id || `${slugify(name || "project")}-${crypto.randomUUID().slice(0, 6)}`,
     name,
@@ -230,6 +238,12 @@ export async function saveCaseStudyAction(_prev: FormState, formData: FormData):
     ...images,
     published: text("published") === "on",
     order: existing?.order ?? 0,
+    location: text("location"),
+    challenge: text("challenge"),
+    outcome: text("outcome"),
+    facts,
+    stack: list("stack"),
+    features: list("features"),
   });
 
   if (!parsed.success) {
@@ -238,6 +252,12 @@ export async function saveCaseStudyAction(_prev: FormState, formData: FormData):
     for (const issue of parsed.error.issues) {
       if (issue.path[0] === "services" && typeof issue.path[1] === "number") {
         fieldErrors[`service${issue.path[1]}`] ??= issue.message;
+      }
+      if (issue.path[0] === "facts" && typeof issue.path[1] === "number") {
+        fieldErrors[`fact${issue.path[1]}`] ??= issue.message;
+      }
+      if (issue.path[0] === "stack" || issue.path[0] === "features") {
+        fieldErrors[String(issue.path[0])] = issue.path.length > 1 ? "Keep each item under 30 characters" : issue.message;
       }
     }
     return { fieldErrors, error: "Please fix the highlighted fields." };
@@ -455,4 +475,90 @@ export async function sendTestEmailAction(to: string): Promise<{ ok: boolean; me
   return r.ok
     ? { ok: true, message: `Test email sent to ${address.data} (using ${r.source === "admin" ? "these settings" : "the .env settings"}).` }
     : { ok: false, message: `Couldn't send: ${r.error}` };
+}
+
+/* -------------------------------- Blog ------------------------------ */
+
+function refreshBlog(slugs: string[] = []) {
+  revalidatePath("/blog");
+  for (const s of slugs) {
+    revalidatePath(`/blog/${s}`);
+    revalidatePath(`/admin/blog/${s}`);
+  }
+  revalidatePath("/admin");
+}
+
+export async function saveBlogPostAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const originalSlug = raw.originalSlug || undefined;
+  const parsed = blogFormSchema.safeParse({
+    ...raw,
+    featured: raw.featured === "on",
+    published: raw.published === "on",
+  });
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
+  if (await slugTaken(parsed.data.slug, originalSlug)) return { fieldErrors: { slug: "Another article already uses this link." } };
+  await savePost(parsed.data, originalSlug);
+  refreshBlog([parsed.data.slug, ...(originalSlug && originalSlug !== parsed.data.slug ? [originalSlug] : [])]);
+  return { ok: true, message: `"${parsed.data.title}" saved.` };
+}
+
+export async function setBlogPostPublishedAction(slug: string, published: boolean) {
+  await requireAdmin();
+  const s = z.string().min(1).max(90).parse(slug);
+  await setPostPublished(s, z.boolean().parse(published));
+  refreshBlog([s]);
+}
+
+export async function deleteBlogPostAction(slug: string) {
+  await requireAdmin();
+  const s = z.string().min(1).max(90).parse(slug);
+  await deletePost(s);
+  refreshBlog([s]);
+}
+
+/* ------------------------------ Page content ------------------------------ */
+
+/** Lists edited as "one per line" arrive with blank lines; drop empty strings from every string array. */
+function dropBlankLines(v: unknown): unknown {
+  if (Array.isArray(v)) {
+    const allStrings = v.every((x) => typeof x === "string");
+    return allStrings ? v.map((x: string) => x.trim()).filter(Boolean) : v.map(dropBlankLines);
+  }
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dropBlankLines(x)]));
+  return v;
+}
+
+export type PageSaveResult = { ok: true; message: string; doc?: Record<string, unknown> } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+export async function savePageContentAction(key: string, doc: unknown): Promise<PageSaveResult> {
+  await requireAdmin();
+  const k = z.enum(PAGE_KEYS).safeParse(key);
+  if (!k.success) return { ok: false, error: "Unknown page." };
+  const parsed = PAGE_SCHEMAS[k.data].safeParse(dropBlankLines(doc));
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) fieldErrors[issue.path.join(".")] ??= issue.message;
+    return { ok: false, error: `Please fix ${Object.keys(fieldErrors).length === 1 ? "the highlighted field" : "the highlighted fields"}.`, fieldErrors };
+  }
+  try {
+    await savePageContent(k.data, parsed.data as never);
+  } catch (error) {
+    console.error("[admin] Could not save page content:", error);
+    return { ok: false, error: "Could not save. Check the database connection and try again." };
+  }
+  refreshPublicSite();
+  revalidatePath("/admin");
+  return { ok: true, message: `${PAGE_LABELS[k.data].title} saved. The live site is updated.` };
+}
+
+export async function resetPageContentAction(key: string): Promise<PageSaveResult> {
+  await requireAdmin();
+  const k = z.enum(PAGE_KEYS).safeParse(key);
+  if (!k.success) return { ok: false, error: "Unknown page." };
+  await resetPageContent(k.data);
+  refreshPublicSite();
+  revalidatePath("/admin");
+  return { ok: true, message: "Original text restored.", doc: (await getPageContent(k.data)) as Record<string, unknown> };
 }

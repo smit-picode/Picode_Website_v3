@@ -1,12 +1,14 @@
 import { BriefWizard } from "@/components/contact/brief-wizard";
 import { OfficesBand } from "@/components/contact/offices-band";
 import { Reveal } from "@/components/motion/primitives";
+import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
+import { getPageContent } from "@/lib/server/page-content";
 import { getOffices, getPreferences, getPublicSettings } from "@/lib/server/store";
 import { replyWhen } from "@/lib/utils";
 
 export async function ContactSection() {
-  const [offices, settings, preferences] = await Promise.all([getOffices(), getPublicSettings(), getPreferences()]);
+  const [offices, settings, preferences, copy] = await Promise.all([getOffices(), getPublicSettings(), getPreferences(), getPageContent("contact")]);
 
   return (
     <section className="relative isolate z-20">
@@ -14,14 +16,11 @@ export async function ContactSection() {
 
       <Container id="contact" className="scroll-mt-24 pt-24">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <Eyebrow center>Contact us</Eyebrow>
+          <Eyebrow center>{copy.brief.eyebrow}</Eyebrow>
           <h2 className="mt-5 text-display-3">
-            Let&apos;s build <span className="text-gradient-primary">together</span>
+            <Accent text={copy.brief.title} />
           </h2>
-          <p className="mx-auto mt-5 max-w-lg text-body-md text-gray-500">
-            Six quick questions, about two minutes. Watch your project take shape as you go, and we&apos;ll come back
-            with a plan {replyWhen(settings.responseTime)}.
-          </p>
+          <p className="mx-auto mt-5 max-w-lg text-body-md text-gray-500">{copy.brief.description.replace("{reply}", replyWhen(settings.responseTime))}</p>
         </Reveal>
 
         <div className="mt-14 lg:mt-16">
@@ -31,7 +30,7 @@ export async function ContactSection() {
       </Container>
 
       {/* Offices: night-side planet, boarding passes, departures board — runs into the footer */}
-      <OfficesBand offices={offices} settings={settings} timeFormat={preferences.timeFormat} />
+      <OfficesBand offices={offices} settings={settings} timeFormat={preferences.timeFormat} heading={copy.offices} />
     </section>
   );
 }

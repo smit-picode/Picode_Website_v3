@@ -5,13 +5,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, ShieldCheck, X } from "lucide-react";
 import { Reveal } from "@/components/motion/primitives";
 import { useScrollActiveIntoView } from "@/components/motion/use-scroll-active-into-view";
+import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
 import { useServicesContent } from "@/components/services/content-context";
 import { cn } from "@/lib/utils";
 
 
 export function IndustriesExplorer() {
-  const { industries, services } = useServicesContent();
+  const { industries, services, copy } = useServicesContent();
   const serviceById = Object.fromEntries(services.map((s) => [s.id, s]));
   const [activeId, setActiveId] = useState(industries[0]?.id ?? "");
   // Phones/tablets: the industry rail scrolls sideways; bring the chosen one fully into view.
@@ -27,15 +28,12 @@ export function IndustriesExplorer() {
       <Container>
         <Reveal className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
-            <Eyebrow>Industries</Eyebrow>
+            <Eyebrow>{copy.industries.eyebrow}</Eyebrow>
             <h2 className="mt-5 text-display-3">
-              Deep in your industry, <span className="text-gradient-primary">fluent in its rules.</span>
+              <Accent text={copy.industries.title} />
             </h2>
           </div>
-          <p className="text-body-md text-gray-500 lg:col-span-5">
-            Every sector has its own regulations, users and edge cases. We bring patterns that already work, and adapt
-            them to how your business really runs.
-          </p>
+          <p className="text-body-md text-gray-500 lg:col-span-5">{copy.industries.description}</p>
         </Reveal>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-[19rem_1fr] xl:grid-cols-[21rem_1fr]">

@@ -51,6 +51,12 @@ const EMPTY: CaseStudy = {
   mobileImage: "",
   published: true,
   order: 0,
+  location: "",
+  challenge: "",
+  outcome: "",
+  facts: [],
+  stack: [],
+  features: [],
 };
 
 export function CaseStudiesManager({ studies }: { studies: CaseStudy[] }) {
@@ -237,6 +243,14 @@ function readDraft(form: HTMLFormElement, base: CaseStudy, images: Record<ImageK
     accent: /^#[0-9a-f]{6}$/i.test(t("accent")) ? t("accent") : base.accent,
     preview: (t("preview") || "both") as PreviewKind,
     url: t("url"),
+    location: t("location"),
+    challenge: t("challenge"),
+    outcome: t("outcome"),
+    facts: [0, 1, 2]
+      .map((i) => ({ value: t(`fact${i}Value`), label: t(`fact${i}Label`) }))
+      .filter((f) => f.value || f.label),
+    stack: t("stack").split(",").map((v) => v.trim()).filter(Boolean),
+    features: t("features").split(",").map((v) => v.trim()).filter(Boolean),
     ...images,
   };
 }
@@ -338,6 +352,68 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
               defaultValue={study?.summary}
               error={e.summary}
               wrapperClassName="sm:col-span-6"
+            />
+          </fieldset>
+
+          <fieldset className="grid gap-5 sm:grid-cols-6">
+            <legend className="mb-4 font-display text-xs font-semibold uppercase tracking-[0.14em] text-gray-400">
+              Case study <span className="normal-case tracking-normal">(shown in &ldquo;Read case study&rdquo;)</span>
+            </legend>
+            <Input
+              name="location"
+              label="Client location"
+              placeholder="Dubai, UAE"
+              defaultValue={study?.location}
+              error={e.location}
+              wrapperClassName="sm:col-span-3"
+            />
+            <div className="hidden sm:col-span-3 sm:block" />
+            <Textarea
+              name="challenge"
+              label="The challenge"
+              rows={3}
+              placeholder="What the client needed, and what made it hard."
+              defaultValue={study?.challenge}
+              error={e.challenge}
+              wrapperClassName="sm:col-span-3"
+            />
+            <Textarea
+              name="outcome"
+              label="The outcome"
+              rows={3}
+              placeholder="What changed once it shipped. Only claims you can stand behind."
+              defaultValue={study?.outcome}
+              error={e.outcome}
+              wrapperClassName="sm:col-span-3"
+            />
+            <div className="space-y-3 sm:col-span-6">
+              <p className="font-display text-sm font-semibold text-gray-800">
+                At a glance <span className="font-normal text-gray-500">(up to three numbers or facts, e.g. &ldquo;23,000+&rdquo; · &ldquo;activities to discover&rdquo;)</span>
+              </p>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+                  <Input name={`fact${i}Value`} aria-label={`Fact ${i + 1} value`} placeholder={["23,000+", "3-step", "70+"][i]} defaultValue={study?.facts[i]?.value} error={e[`fact${i}`]} />
+                  <Input name={`fact${i}Label`} aria-label={`Fact ${i + 1} label`} placeholder={["activities to discover", "goals-to-plan journey", "locations"][i]} defaultValue={study?.facts[i]?.label} />
+                </div>
+              ))}
+            </div>
+            <Input
+              name="stack"
+              label="Platforms & stack"
+              placeholder="Shopify, Storefront API, iOS, Android"
+              defaultValue={study?.stack.join(", ")}
+              error={e.stack}
+              hint="Comma-separated, up to 8"
+              wrapperClassName="sm:col-span-3"
+            />
+            <Input
+              name="features"
+              label="Key features"
+              placeholder="Daily suggestions, Bookings"
+              defaultValue={study?.features.join(", ")}
+              error={e.features}
+              hint="Comma-separated, up to 4 · also used on the generated screens"
+              wrapperClassName="sm:col-span-3"
             />
           </fieldset>
 

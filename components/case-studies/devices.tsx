@@ -214,22 +214,24 @@ function MockWebsite({ study }: { study: CaseStudy }) {
         </div>
       </div>
 
-      {/* stats */}
-      <div
-        className="grid grid-cols-3 bg-white"
-        style={{ margin: "4cqw 4cqw 0", borderRadius: "1.4cqw", padding: "2cqw 0" }}
-      >
-        {study.services.slice(0, 3).concat(study.services.length < 3 ? [{ title: "Launched", description: "" }] : []).slice(0, 3).map((sv, i) => (
-          <div key={i} style={{ padding: "0 2.4cqw", borderLeft: i ? "1px solid #eee" : undefined }}>
-            <p className="font-semibold" style={{ fontSize: "2.6cqw", color: i === 0 ? a : "#14181f" }}>
-              {["48h", "4.9★", "99%"][i]}
-            </p>
-            <p className="truncate text-[#6b7180]" style={{ fontSize: "1cqw" }}>
-              {sv.title}
-            </p>
-          </div>
-        ))}
-      </div>
+      {/* key facts (only real ones; hidden when the project has none) */}
+      {study.facts.length > 0 && (
+        <div
+          className="grid bg-white"
+          style={{ gridTemplateColumns: `repeat(${study.facts.length}, minmax(0, 1fr))`, margin: "4cqw 4cqw 0", borderRadius: "1.4cqw", padding: "2cqw 0" }}
+        >
+          {study.facts.map((f, i) => (
+            <div key={f.label} style={{ padding: "0 2.4cqw", borderLeft: i ? "1px solid #eee" : undefined }}>
+              <p className="truncate font-semibold" style={{ fontSize: "2.4cqw", color: i === 0 ? a : "#14181f" }}>
+                {f.value}
+              </p>
+              <p className="truncate text-[#6b7180]" style={{ fontSize: "1cqw" }}>
+                {f.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* cards */}
       <p className="font-semibold" style={{ fontSize: "2.6cqw", padding: "5cqw 4cqw 2cqw", letterSpacing: "-0.03em" }}>
@@ -246,7 +248,7 @@ function MockWebsite({ study }: { study: CaseStudy }) {
             />
             <div style={{ padding: "1.4cqw" }}>
               <p className="font-semibold" style={{ fontSize: "1.25cqw" }}>
-                {["Discover", "Book in seconds", "Share the moment"][i]}
+                {(study.features.length ? study.features : ["Discover", "Book in seconds", "Share the moment"])[i] ?? ""}
               </p>
               <span className="block rounded-full bg-[#eceef2]" style={{ height: "0.7cqw", width: "80%", marginTop: "0.9cqw" }} />
               <span className="block rounded-full bg-[#eceef2]" style={{ height: "0.7cqw", width: "55%", marginTop: "0.6cqw" }} />
@@ -311,7 +313,7 @@ function MockApp({ study, variant }: { study: CaseStudy; variant: 0 | 1 }) {
   const a = study.accent;
   const items =
     variant === 0
-      ? [...study.services.map((s) => s.title), "Saved for later", "Recommended for you"].slice(0, 4)
+      ? (study.features.length ? study.features : [...study.services.map((s) => s.title), "Saved for later", "Recommended for you"]).slice(0, 4)
       : ["Today", "This weekend", "Near you", "Top picks"];
   return (
     <div className="font-display text-[#14181f]" style={{ background: tint(a, 5), height: "112cqh", padding: "0 5cqw" }}>

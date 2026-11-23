@@ -3,12 +3,17 @@ import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { ScrollProgress } from "@/components/motion/scroll-progress";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
+import { getPageContent } from "@/lib/server/page-content";
 import { getPublicSettings, getWhatsAppNumber } from "@/lib/server/store";
+
+// Page content lives in the database (Admin → Pages). Admin saves refresh pages immediately;
+// this also picks up changes made any other way within a minute.
+export const revalidate = 60;
 
 /** Public marketing site chrome (the /admin area has its own layout). */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   // The assistant's WhatsApp button: the number set in admin, else the HQ phone (none if switched off).
-  const [settings, whatsapp] = await Promise.all([getPublicSettings(), getWhatsAppNumber()]);
+  const [settings, whatsapp, site] = await Promise.all([getPublicSettings(), getWhatsAppNumber(), getPageContent("site")]);
 
   return (
     <>
@@ -20,7 +25,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </a>
       <SmoothScroll />
       <ScrollProgress />
-      <Navbar />
+      <Navbar nav={site.nav} />
       <main id="main" className="flex-1">
         {children}
       </main>

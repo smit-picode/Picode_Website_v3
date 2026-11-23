@@ -12,8 +12,10 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { ArrowDown, ArrowUpRight, Plus } from "lucide-react";
+import { CaseFileButton, hasCaseFile } from "@/components/case-studies/case-file";
 import { BrowserFrame, PhoneFrame, ProjectMark } from "@/components/case-studies/devices";
 import { ScrollHint, useAutoplay, useWheelSteps } from "@/components/motion/autoplay";
+import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
 import type { CaseStudy, PreviewKind } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
@@ -53,30 +55,38 @@ const NEXT_UP: CaseStudy = {
   mobileImage: "",
   published: true,
   order: 9999,
+  location: "",
+  challenge: "",
+  outcome: "",
+  facts: [],
+  stack: [],
+  features: ["Scope", "Timeline", "Budget", "Plan"],
 };
 
-function Heading() {
+type HeadingText = { eyebrow: string; title: string };
+
+function Heading({ eyebrow, title }: HeadingText) {
   return (
     <>
-      <Eyebrow center>Case studies</Eyebrow>
+      <Eyebrow center>{eyebrow}</Eyebrow>
       <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl lg:mt-4 lg:text-[2.75rem] lg:leading-tight">
-        From servers to <span className="text-gradient-primary">shipped products</span>
+        <Accent text={title} />
       </h2>
     </>
   );
 }
 
-export function CaseStudiesShowcase({ studies }: { studies: CaseStudy[] }) {
+export function CaseStudiesShowcase({ studies, heading }: { studies: CaseStudy[]; heading: HeadingText }) {
   const reduce = useReducedMotion();
   return (
     <>
       {!reduce && (
         <div className="hidden lg:block">
-          <Pinned studies={studies} />
+          <Pinned studies={studies} heading={heading} />
         </div>
       )}
       <div className={cn(!reduce && "lg:hidden")}>
-        <Stacked studies={studies} />
+        <Stacked studies={studies} heading={heading} />
       </div>
     </>
   );
@@ -86,7 +96,7 @@ export function CaseStudiesShowcase({ studies }: { studies: CaseStudy[] }) {
 /* Pinned stage (desktop)                                               */
 /* ------------------------------------------------------------------ */
 
-function Pinned({ studies: published }: { studies: CaseStudy[] }) {
+function Pinned({ studies: published, heading }: { studies: CaseStudy[]; heading: HeadingText }) {
   const studies = useMemo(() => [...published, NEXT_UP], [published]);
   const N = studies.length;
   const trackRef = useRef<HTMLDivElement>(null);
@@ -130,7 +140,7 @@ function Pinned({ studies: published }: { studies: CaseStudy[] }) {
     <div ref={trackRef} className="relative bg-surface-muted">
       <div className="flex h-[calc(100svh-4rem)] max-h-[1000px] min-h-[680px] flex-col pb-5 pt-20">
         <Container className="relative z-10 flex flex-col items-center text-center">
-          <Heading />
+          <Heading {...heading} />
         </Container>
 
         <motion.div
@@ -354,7 +364,7 @@ function StageMeta({ study, index, total }: { study: CaseStudy; index: number; t
           {study.category}
         </p>
       </div>
-      <p className="font-display text-sm font-medium tabular-nums text-white/60 lg:hidden">
+      <p className="shrink-0 whitespace-nowrap font-display text-sm font-medium tabular-nums text-white/60 lg:hidden">
         {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
       </p>
     </div>
@@ -364,7 +374,7 @@ function StageMeta({ study, index, total }: { study: CaseStudy; index: number; t
 function StageCopy({ study, lightAccent }: { study: CaseStudy; lightAccent: string }) {
   return (
     <div>
-      <h3 className="font-display text-[clamp(2.2rem,1rem+2.8vw+1vh,4.2rem)] font-semibold leading-[0.98] tracking-[-0.045em] !text-white">
+      <h3 className="font-display text-[clamp(2rem,0.8rem+2.4vw+1vh,3.7rem)] font-semibold leading-[0.98] tracking-[-0.045em] !text-white">
         {study.headline}
         {study.headlineAccent && (
           <>
@@ -374,7 +384,40 @@ function StageCopy({ study, lightAccent }: { study: CaseStudy; lightAccent: stri
         )}
       </h3>
       <p className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-white/75">{study.summary}</p>
-      {study.id === NEXT_ID ? (
+      {study.facts.length > 0 && (
+        <dl className="mt-6 grid max-w-md grid-cols-3 gap-4 border-t border-white/20 pt-5">
+          {study.facts.map((f) => (
+            <div key={f.label} className="min-w-0">
+              <dt className="sr-only">{f.label}</dt>
+              <dd className="truncate font-display text-[clamp(1.05rem,0.7rem+0.7vw,1.5rem)] font-semibold tracking-tight text-white">{f.value}</dd>
+              <p className="mt-0.5 text-[0.6875rem] leading-snug text-white/65">{f.label}</p>
+            </div>
+          ))}
+        </dl>
+      )}
+      {study.id !== NEXT_ID && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {hasCaseFile(study) && (
+            <CaseFileButton
+              study={study}
+              className="group inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-display text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5"
+              style={{ color: mix(study.accent, 85) }}
+            />
+          )}
+          {study.url && (
+            <a
+              href={study.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-2 rounded-full border border-white/40 px-5 py-2.5 font-display text-sm font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              Visit live site
+              <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+            </a>
+          )}
+        </div>
+      )}
+      {study.id === NEXT_ID && (
         <a
           href="/contact"
           className="group mt-6 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-display text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5"
@@ -383,19 +426,6 @@ function StageCopy({ study, lightAccent }: { study: CaseStudy; lightAccent: stri
           Start your brief
           <ArrowDown className="size-4 transition-transform group-hover:translate-y-0.5" aria-hidden />
         </a>
-      ) : (
-        study.url && (
-          <a
-            href={study.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-display text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5"
-            style={{ color: mix(study.accent, 85) }}
-          >
-            Visit live site
-            <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
-          </a>
-        )
       )}
     </div>
   );
@@ -595,11 +625,11 @@ function NoteChip({ n, title, description }: { n: number; title: string; descrip
 /* Stacked (mobile / reduced motion)                                    */
 /* ------------------------------------------------------------------ */
 
-function Stacked({ studies }: { studies: CaseStudy[] }) {
+function Stacked({ studies, heading }: { studies: CaseStudy[]; heading: HeadingText }) {
   return (
     <div className="bg-surface-muted py-20 sm:py-24">
       <Container className="text-center">
-        <Heading />
+        <Heading {...heading} />
       </Container>
       <Container className="mt-12 space-y-6">
         {studies.map((s, i) => (

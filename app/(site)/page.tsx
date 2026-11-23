@@ -4,16 +4,19 @@ import { ClosingCta } from "@/components/sections/closing-cta";
 import { HeroSection } from "@/components/sections/hero";
 import { OfferingsSection } from "@/components/sections/offerings";
 import { TechStackSection } from "@/components/sections/tech-stack";
+import { getPageContent } from "@/lib/server/page-content";
 
-export default function HomePage() {
+/** Homepage. All copy comes from the database (Admin → Pages → Home). */
+export default async function HomePage() {
+  const home = await getPageContent("home");
   return (
     <>
-      <HeroSection />
-      <OfferingsSection />
-      <AINativeSection />
-      <TechStackSection />
-      <CaseStudiesSection />
-      <ClosingCta />
+      <HeroSection content={home.hero} />
+      <OfferingsSection content={home.offerings} />
+      <AINativeSection content={home.lifecycle} />
+      <TechStackSection content={home.techStack} />
+      <CaseStudiesSection heading={home.caseStudies} />
+      <ClosingCta content={home.closing} />
     </>
   );
 }

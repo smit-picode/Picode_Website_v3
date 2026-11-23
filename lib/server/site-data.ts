@@ -1,9 +1,9 @@
 import "server-only";
 
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { APPLICATION_STATUSES, type Application, type JobPost } from "@/lib/content/careers";
+import { BLOG_CATEGORIES, COVER_STYLES, MAX_BODY, type BlogPost } from "@/lib/content/blog";
 import { servicesContentSchema } from "@/lib/content/services-content";
 import { caseStudySchema, MEDIA_PATH_RE, officeSchema, siteSettingsSchema, type Inquiry } from "@/lib/content/types";
 import { DATE_FORMATS, TIME_FORMATS } from "@/lib/format";
@@ -15,7 +15,10 @@ import {
   listJobs,
   listResumeFiles,
 } from "@/lib/server/careers";
-import { UPLOAD_DIR } from "@/lib/server/media";
+import { importPosts, listPosts } from "@/lib/server/blog";
+import { putMedia, readMedia } from "@/lib/server/media";
+import { PAGE_KEYS, PAGE_SCHEMAS, type PageKey } from "@/lib/content/page-content";
+import { getPageContent, savePageContent } from "@/lib/server/page-content";
 import { getServicesContent, saveServicesContent } from "@/lib/server/site-content";
 import { importStoreData, readStoreSnapshot, type StoreSnapshot } from "@/lib/server/store";
 
@@ -24,7 +27,7 @@ import { importStoreData, readStoreSnapshot, type StoreSnapshot } from "@/lib/se
  * with `files`, it also carries uploaded case-study images and resumes as base64.
  */
 export const EXPORT_FORMAT = "picode-site-export";
-export const SECTIONS = ["settings", "offices", "caseStudies", "inquiries", "jobs", "applications", "services"] as const;
+export const SECTIONS = ["settings", "offices", "caseStudies", "inquiries", "jobs", "applications", "pages", "services", "blog"] as const;
 export type Section = (typeof SECTIONS)[number];
 export const SECTION_LABEL: Record<Section, string> = {
   settings: "Contact settings & preferences",
@@ -33,7 +36,9 @@ export const SECTION_LABEL: Record<Section, string> = {
   inquiries: "Inquiries",
   jobs: "Job posts",
   applications: "Job applications",
+  pages: "Page content",
   services: "Services page",
+  blog: "Blog posts",
 };
 
 type ExportFile = {
@@ -48,7 +53,9 @@ type ExportFile = {
     inquiries: StoreSnapshot["inquiries"];
     jobs: JobPost[];
     applications: Application[];
+    pages: Partial<Record<PageKey, unknown>>;
     services: Awaited<ReturnType<typeof getServicesContent>>;
+    blog: BlogPost[];
   }>;
   files?: {
     uploads?: Record<string, string>;
@@ -72,9 +79,14 @@ export async function buildExport(sections: Section[], withFiles: boolean): Prom
   if (want.has("offices")) out.data.offices = store.offices;
   if (want.has("caseStudies")) out.data.caseStudies = store.caseStudies;
   if (want.has("inquiries")) out.data.inquiries = store.inquiries;
+  if (want.has("pages")) {
+    out.data.pages = {};
+    for (const k of PAGE_KEYS) out.data.pages[k] = await getPageContent(k);
+  }
   if (want.has("services")) out.data.services = await getServicesContent();
   if (want.has("jobs")) out.data.jobs = await listJobs();
   if (want.has("applications")) out.data.applications = await listApplications();
+  if (want.has("blog")) out.data.blog = await listPosts({ includeDrafts: true });
 
   if (withFiles) {
     out.files = {};
@@ -84,11 +96,8 @@ export async function buildExport(sections: Section[], withFiles: boolean): Prom
       );
       out.files.uploads = {};
       for (const name of names) {
-        try {
-          out.files.uploads[name] = (await fs.readFile(path.join(UPLOAD_DIR, name))).toString("base64");
-        } catch {
-          /* missing file: the path is still exported */
-        }
+        const media = await readMedia(name).catch(() => null);
+        if (media) out.files.uploads[name] = media.data.toString("base64"); // missing file: the path is still exported
       }
     }
     if (want.has("applications")) {
@@ -165,6 +174,22 @@ const applicationSchema = z.object({
   resume: z.unknown().optional(),
 });
 
+const blogPostSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(90),
+  title: z.string().min(1).max(140),
+  excerpt: z.string().max(320),
+  category: z.enum(BLOG_CATEGORIES),
+  tags: z.array(z.string().max(60)).max(8),
+  authorName: z.string().min(1).max(80),
+  authorRole: z.string().max(80).default(""),
+  cover: z.enum(COVER_STYLES),
+  body: z.string().min(1).max(MAX_BODY),
+  featured: z.boolean(),
+  published: z.boolean(),
+  publishedAt: z.string(),
+  updatedAt: z.string().default(""),
+});
+
 export type ImportSummary = { section: string; imported: number; skipped: number; note?: string }[];
 
 /** Validates each item on its own, so one bad record doesn't block the rest. */
@@ -224,8 +249,7 @@ export async function applyImport(file: unknown, sections: Section[], mode: "mer
       if (!MEDIA_PATH_RE.test(`/api/media/${name}`) || typeof b64 !== "string") continue;
       const buf = Buffer.from(b64, "base64");
       if (buf.length > 8 * 1024 * 1024 || !isImage(buf)) continue;
-      await fs.mkdir(UPLOAD_DIR, { recursive: true });
-      await fs.writeFile(path.join(UPLOAD_DIR, path.basename(name)), buf);
+      await putMedia(path.basename(name), buf);
       images++;
     }
     summary.push({ section: SECTION_LABEL.caseStudies, imported: r.ok.length, skipped: r.skipped, note: images ? `${images} images restored` : undefined });
@@ -237,6 +261,20 @@ export async function applyImport(file: unknown, sections: Section[], mode: "mer
   }
   if (Object.keys(store).length) await importStoreData(store, mode);
 
+  if (want.has("pages") && data.pages && typeof data.pages === "object") {
+    let ok = 0;
+    let bad = 0;
+    for (const k of PAGE_KEYS) {
+      const raw = (data.pages as Record<string, unknown>)[k];
+      if (raw === undefined) continue;
+      const r = PAGE_SCHEMAS[k].safeParse(raw);
+      if (r.success) {
+        await savePageContent(k, r.data as never);
+        ok++;
+      } else bad++;
+    }
+    summary.push({ section: SECTION_LABEL.pages, imported: ok, skipped: bad, note: bad ? "some pages didn't validate" : undefined });
+  }
   if (want.has("services") && data.services) {
     const r = servicesContentSchema.safeParse(data.services);
     if (r.success) await saveServicesContent(r.data);
@@ -258,6 +296,11 @@ export async function applyImport(file: unknown, sections: Section[], mode: "mer
     }
     const withResume = await importApplications(r.ok as Application[], resumes, mode);
     summary.push({ section: SECTION_LABEL.applications, imported: r.ok.length, skipped: r.skipped, note: `${withResume} with resumes` });
+  }
+  if (want.has("blog") && data.blog) {
+    const r = validList(data.blog, blogPostSchema);
+    await importPosts(r.ok as BlogPost[], mode);
+    summary.push({ section: SECTION_LABEL.blog, imported: r.ok.length, skipped: r.skipped });
   }
   return summary;
 }

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
+import { listPosts } from "@/lib/server/blog";
 import { listJobs } from "@/lib/server/careers";
-import { footerNav, mainNav, siteConfig, underDevelopmentRoutes } from "@/lib/site";
+import { getPageContent } from "@/lib/server/page-content";
+import { siteConfig, underDevelopmentRoutes } from "@/lib/site";
 
 /**
  * /sitemap.xml
@@ -21,13 +23,16 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url.replace(/\/+$/, "");
   const hrefs = new Set<string>(["/"]);
-  for (const item of mainNav) hrefs.add(item.href);
-  for (const group of footerNav) for (const item of group.items) hrefs.add(item.href);
+  const site = await getPageContent("site");
+  for (const item of site.nav) if (item.href.startsWith("/")) hrefs.add(item.href.split("#")[0] || "/");
+  for (const group of site.footer.groups) for (const item of group.items) if (item.href.startsWith("/")) hrefs.add(item.href.split("#")[0] || "/");
   for (const href of extraRoutes) hrefs.add(href);
 
   // Each open role has its own page (skipped if the careers database is unavailable).
   const jobs = await listJobs({ publishedOnly: true }).catch(() => []);
   for (const j of jobs) hrefs.add(`/careers/${j.id}`);
+  const posts = await listPosts().catch(() => []);
+  for (const p of posts) hrefs.add(`/blog/${p.slug}`);
 
   const lastModified = new Date();
   return [...hrefs]

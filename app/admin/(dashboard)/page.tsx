@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Database, Download, FolderKanban, Inbox, Mail, MailOpen, UserRoundSearch } from "lucide-react";
+import { ArrowRight, Database, Download, FileText, FolderKanban, Inbox, Mail, MailOpen, PenSquare, UserRoundSearch } from "lucide-react";
 import { ApplicationsBoard } from "@/components/admin/applications-board";
+import { BlogManager } from "@/components/admin/blog-manager";
 import { CaseStudiesManager } from "@/components/admin/case-studies-manager";
 import { InquiryList } from "@/components/admin/inquiry-list";
 import { LegalEditor } from "@/components/admin/legal-editor";
@@ -9,19 +10,24 @@ import { ServicesEditor } from "@/components/admin/services-editor";
 import { SiteSettings } from "@/components/admin/site-settings";
 import { JobsManager } from "@/components/admin/jobs-manager";
 import { OfficesManager } from "@/components/admin/offices-manager";
+import { PageEditor } from "@/components/admin/page-editor";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { requireAdmin } from "@/lib/server/auth";
+import { stripImages } from "@/lib/content/blog";
+import { listPosts } from "@/lib/server/blog";
 import { listApplications, listJobs } from "@/lib/server/careers";
 import { formatDate } from "@/lib/format";
 import { getServicesContent, servicesContentIsCustom } from "@/lib/server/site-content";
 import { mailStatus } from "@/lib/server/mail-config";
+import { PAGE_KEYS, type PageKey } from "@/lib/content/page-content";
+import { getPageContent, pageContentUpdatedAt } from "@/lib/server/page-content";
 import { getCaseStudies, getOffices, getPreferences, getSettings, getSmtp, listInquiries } from "@/lib/server/store";
 
-type Tab = "overview" | "inquiries" | "jobs" | "applications" | "services" | "legal" | "case-studies" | "offices" | "settings" | "preferences";
+type Tab = "overview" | "inquiries" | "jobs" | "applications" | "pages" | "services" | "legal" | "blog" | "case-studies" | "offices" | "settings" | "preferences";
 
-export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; job?: string } }) {
+export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; job?: string; page?: string } }) {
   await requireAdmin();
-  const tab: Tab = (["overview", "inquiries", "jobs", "applications", "services", "legal", "case-studies", "offices", "settings", "preferences"] as const).includes(searchParams.tab as Tab)
+  const tab: Tab = (["overview", "inquiries", "jobs", "applications", "pages", "services", "legal", "blog", "case-studies", "offices", "settings", "preferences"] as const).includes(searchParams.tab as Tab)
     ? (searchParams.tab as Tab)
     : "overview";
 
@@ -84,7 +90,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     const content = await getServicesContent();
     return (
       <>
-        <PageTitle title="Services page" subtitle="Services, industries, engagement models and FAQs shown on /services." />
+        <PageTitle title="Services page" subtitle="Pick a section on the left, then edit its content on the right. Switches show or hide things on /services without deleting them." />
         <ServicesEditor initial={content} isCustom={isCustom} />
       </>
     );
@@ -100,6 +106,28 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
       <>
         <PageTitle title="Legal pages" subtitle="Edit the Privacy Policy and Terms of Service shown on /privacy and /terms." />
         <LegalEditor docs={{ privacy: docs[0], terms: docs[1] }} />
+      </>
+    );
+  }
+
+  if (tab === "pages") {
+    const page: PageKey = (PAGE_KEYS as readonly string[]).includes(searchParams.page ?? "") ? (searchParams.page as PageKey) : "home";
+    const [doc, updatedAt] = await Promise.all([getPageContent(page), pageContentUpdatedAt().catch(() => ({}))]);
+    return (
+      <>
+        <PageTitle title="Pages" subtitle="The text on the website's pages, the site assistant and the navigation. Changes go live when you save." />
+        <PageEditor page={page} doc={doc as Record<string, unknown>} updatedAt={updatedAt} preferences={preferences} />
+      </>
+    );
+  }
+
+  if (tab === "blog") {
+    const posts = await listPosts({ includeDrafts: true }).catch(() => null);
+    if (!posts) return <CareersUnavailable />;
+    return (
+      <>
+        <PageTitle title="Blog" subtitle="Articles on /blog. Click an article to edit it; a future publish date schedules it." />
+        <BlogManager posts={posts.map((p) => ({ ...p, body: stripImages(p.body) }))} dateFormat={preferences.dateFormat} />
       </>
     );
   }
@@ -148,6 +176,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
   // Overview
   const overviewApplications = (await listApplications().catch(() => [])).length;
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const newInquiries = inquiries.filter((q) => q.status === "new").length;
   const stats = [
     { label: "Total inquiries", value: inquiries.length, icon: Inbox },
     { label: "Unread", value: inquiries.filter((q) => q.status === "new").length, icon: Mail },
@@ -158,7 +187,31 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
 
   return (
     <>
-      <PageTitle title="Overview" subtitle="A quick look at what's happening on the website." />
+      <PageTitle title="Overview" subtitle="A quick look at what's happening on the website. Press Ctrl K anywhere to jump to a section." />
+
+      <section aria-label="Quick actions" className="mb-8 grid gap-3 sm:grid-cols-2">
+        {[
+          { href: "/admin?tab=inquiries", icon: Inbox, title: "Read inquiries", text: newInquiries ? `${newInquiries} waiting for a reply` : "You're all caught up" },
+          { href: "/admin/blog/new", icon: PenSquare, title: "Write an article", text: "Opens the blog editor" },
+          { href: "/admin?tab=pages&page=home", icon: FileText, title: "Edit the homepage", text: "Hero, offerings, tech stack…" },
+          { href: "/admin?tab=case-studies", icon: FolderKanban, title: "Add a case study", text: "Show off a shipped project" },
+        ].map(({ href, icon: Icon, title, text }) => (
+          <Link
+            key={title}
+            href={href}
+            className="group flex items-center gap-4 rounded-2xl border border-gray-100 bg-surface p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-float"
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-primary text-white">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-gray-900">{title}</span>
+              <span className="block text-sm leading-snug text-gray-500">{text}</span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-strong" aria-hidden />
+          </Link>
+        ))}
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {stats.map(({ label, value, icon: Icon }) => (
@@ -174,7 +227,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
         ))}
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <section className="rounded-2xl border border-gray-100 bg-surface p-6 shadow-soft lg:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="text-h3">Latest inquiries</h2>

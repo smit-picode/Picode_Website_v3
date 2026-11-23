@@ -2,12 +2,14 @@ import { ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { getPageContent } from "@/lib/server/page-content";
 
 /** Root 404 (rendered outside the (site) group, so it brings its own navbar). */
-export default function NotFound() {
+export default async function NotFound() {
+  const site = await getPageContent("site");
   return (
     <>
-      <Navbar />
+      <Navbar nav={site.nav} />
       <section className="flex min-h-[100svh] items-center pb-20 pt-32">
         <Container className="text-center">
           <p className="font-display text-sm font-semibold uppercase tracking-[0.2em] text-primary-strong">

@@ -8,6 +8,13 @@
  * tokens. Primary/Secondary stay identical in both themes.
  * ------------------------------------------------------------------ */
 @layer base {
+  /* A grid with no column template of its own (e.g. "grid lg:grid-cols-2" on a phone) gets one
+     column that may shrink below its content, so long words / nowrap labels can't widen the page.
+     Any grid-cols-* utility (including responsive ones) comes later and overrides this. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   :root {
     color-scheme: light;
 
@@ -528,3 +535,123 @@ html.lenis body {
   }
 }
 
+
+/* Blog cover art (components/blog/cover.tsx) */
+@keyframes blog-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes blog-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6%, 0);
+  }
+}
+@keyframes blog-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes blog-dash {
+  to {
+    stroke-dashoffset: -200;
+  }
+}
+@keyframes blog-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.blog-art .spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blog-spin var(--d, 24s) linear infinite;
+}
+.blog-art .drift {
+  animation: blog-drift var(--d, 7s) ease-in-out infinite;
+}
+.blog-art .pulse {
+  animation: blog-pulse var(--d, 3s) ease-in-out infinite;
+}
+.blog-art .dash {
+  animation: blog-dash var(--d, 6s) linear infinite;
+}
+.blog-art .wave {
+  animation: blog-wave var(--d, 9s) linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-art * {
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Blog rich-text editor (admin): mirrors the public article styles     */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .blog-prose {
+    @apply min-h-[28rem] text-[1.0625rem] leading-[1.8] text-gray-600 outline-none;
+  }
+  .blog-prose > * + * {
+    margin-top: 1.25rem;
+  }
+  .blog-prose h2 {
+    @apply pt-6 font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-gray-900;
+  }
+  .blog-prose h3 {
+    @apply pt-2 font-display text-xl font-semibold text-gray-900;
+  }
+  .blog-prose strong {
+    @apply font-semibold text-gray-900;
+  }
+  .blog-prose a {
+    @apply cursor-text font-medium text-primary-strong underline decoration-primary/30 underline-offset-4;
+  }
+  .blog-prose code {
+    @apply rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[0.85em] text-gray-800;
+  }
+  .blog-prose pre {
+    @apply overflow-x-auto rounded-2xl bg-[#0b1220] p-5 font-mono text-sm leading-relaxed text-slate-200;
+  }
+  .blog-prose pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+  .blog-prose ul {
+    @apply list-disc space-y-2 pl-6 marker:text-primary;
+  }
+  .blog-prose ol {
+    @apply list-decimal space-y-2 pl-6 marker:font-display marker:font-semibold marker:text-primary-strong;
+  }
+  .blog-prose li > p {
+    margin: 0;
+  }
+  .blog-prose blockquote {
+    @apply rounded-2xl border-l-4 border-primary bg-primary/[0.05] px-7 py-6 font-display text-xl font-medium leading-snug text-gray-900;
+  }
+  .blog-prose hr {
+    @apply my-10 border-0 text-center before:font-display before:text-2xl before:tracking-[1em] before:text-gray-300 before:content-['···'];
+  }
+  .blog-prose img {
+    @apply my-4 w-full rounded-2xl ring-1 ring-black/5 transition-shadow;
+  }
+  .blog-prose img.ProseMirror-selectednode {
+    @apply ring-4 ring-primary;
+  }
+  .blog-prose p.is-empty::before,
+  .blog-prose h2.is-empty::before,
+  .blog-prose h3.is-empty::before {
+    content: attr(data-placeholder);
+    @apply pointer-events-none float-left h-0 text-gray-300;
+  }
+  .blog-prose .ProseMirror-gapcursor:after {
+    @apply border-gray-900;
+  }
+}

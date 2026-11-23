@@ -3,8 +3,8 @@ import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 
 /**
- * PostgreSQL connection (DATABASE_URL). Used for careers data: job posts and
- * applications with their resumes, which must survive deploys and restarts.
+ * PostgreSQL connection (DATABASE_URL). Holds all site data: content, settings, offices,
+ * case studies, inquiries, blog, careers and uploaded media.
  *
  * The pool is cached on globalThis so dev hot-reloads don't open new connections.
  */
@@ -67,7 +67,56 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value TEXT NOT NULL
 );
 
--- Editable page content (e.g. the services page) as JSON documents.
+CREATE TABLE IF NOT EXISTS blog_posts (
+  slug         TEXT PRIMARY KEY,
+  title        TEXT NOT NULL,
+  excerpt      TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  tags         TEXT[] NOT NULL DEFAULT '{}',
+  author_name  TEXT NOT NULL,
+  author_role  TEXT NOT NULL DEFAULT '',
+  cover        TEXT NOT NULL DEFAULT 'orbits',
+  body         TEXT NOT NULL,
+  featured     BOOLEAN NOT NULL DEFAULT FALSE,
+  published    BOOLEAN NOT NULL DEFAULT TRUE,
+  published_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS blog_posts_published_idx ON blog_posts (published_at DESC);
+
+-- Site data (was data/db.json). Each record is a validated JSON document.
+CREATE TABLE IF NOT EXISTS offices (
+  id         TEXT PRIMARY KEY,
+  data       JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS case_studies (
+  id         TEXT PRIMARY KEY,
+  data       JSONB NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS inquiries (
+  id          TEXT PRIMARY KEY,
+  data        JSONB NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'new',
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS inquiries_received_idx ON inquiries (received_at DESC);
+
+-- Images uploaded in the admin panel (served by /api/media/<name>).
+CREATE TABLE IF NOT EXISTS media (
+  name       TEXT PRIMARY KEY,
+  mime_type  TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  data       BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Editable page content and settings (services page, contact settings, preferences, SMTP…) as JSON documents.
 CREATE TABLE IF NOT EXISTS site_content (
   key        TEXT PRIMARY KEY,
   data       JSONB NOT NULL,
@@ -134,8 +183,14 @@ let ready: Promise<void> | null = null;
 function ensureSchema() {
   ready ??= (async () => {
     await pool().query(SCHEMA);
+    const { migrateLegacyStore } = await import("@/lib/server/store-migrate");
+    await migrateLegacyStore(pool());
     const { seedDatabase } = await import("@/lib/server/seeds");
     await seedDatabase(pool());
+    const { seedPageContent } = await import("@/lib/server/page-content");
+    await seedPageContent(pool());
+    const { seedBlogIfEmpty } = await import("@/lib/server/blog");
+    await seedBlogIfEmpty(pool());
   })().catch((error) => {
     ready = null; // retry on the next request
     throw error;

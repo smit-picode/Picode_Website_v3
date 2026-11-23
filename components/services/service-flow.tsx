@@ -19,9 +19,10 @@ const DH = 470;
 const HOLD_MS = 2200;
 
 export function ServiceFlow() {
-  // The scanner has a hand-made before/after pair per built-in service, so it cycles
-  // through as many services as it has visuals for.
-  const services = useServicesContent().services.slice(0, PAIRS.length);
+  // The scanner has a hand-made before/after pair per built-in service (matched by id, so
+  // hiding or reordering services never mixes them up); it cycles through those that are on.
+  const all = useServicesContent().services;
+  const services = all.filter((s) => PAIR_IDS.includes(s.id));
   const reduce = useReducedMotion();
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -70,7 +71,7 @@ export function ServiceFlow() {
   useMotionValueEvent(x, "change", (v) => setPct(Math.round(v)));
 
   const s = services[active]!;
-  const pair = PAIRS[active]!;
+  const pair = PAIRS[PAIR_IDS.indexOf(s.id)]!;
 
   return (
     <div>
@@ -176,6 +177,9 @@ function Win({ title, children, dark }: { title: string; children: ReactNode; da
 }
 
 const pill = "rounded-full bg-slate-200";
+
+/** Which built-in service each before/after pair below belongs to (same order). */
+const PAIR_IDS = ["agentic-modernization", "web-mobile", "workflow-automation", "data-driven-apps"];
 
 const PAIRS: { result: string; before: ReactNode; after: ReactNode }[] = [
   /* 01 Agentic modernization */

@@ -19,7 +19,9 @@ const SECTIONS = [
   ["inquiries", "Inquiries"],
   ["jobs", "Job posts"],
   ["applications", "Job applications"],
+  ["pages", "Page content"],
   ["services", "Services page"],
+  ["blog", "Blog posts"],
 ] as const;
 type Section = (typeof SECTIONS)[number][0];
 
@@ -340,6 +342,9 @@ function describe(json: unknown): Pick<Peek, "counts" | "exportedAt" | "error"> 
   if (counts.caseStudies && doc.files?.uploads) counts.caseStudies += ` · ${Object.keys(doc.files.uploads).length} images`;
   if (counts.applications && doc.files?.resumes) counts.applications += ` · ${Object.keys(doc.files.resumes).length} resumes`;
   if (d.services) counts.services = "included";
+  if (d.pages && typeof d.pages === "object") counts.pages = `${Object.keys(d.pages).length} pages`;
+  const nb = n("blog");
+  if (nb !== undefined) counts.blog = `${nb} ${nb === 1 ? "item" : "items"}`;
   return { counts, exportedAt: doc.exportedAt };
 }
 

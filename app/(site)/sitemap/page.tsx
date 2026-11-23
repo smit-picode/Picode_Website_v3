@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { SitemapExplorer, type SitemapGroup } from "@/components/sitemap/sitemap-explorer";
-import { footerNav, mainNav, underDevelopmentRoutes } from "@/lib/site";
+import { getPageContent } from "@/lib/server/page-content";
+import { underDevelopmentRoutes } from "@/lib/site";
 import { getCaseStudies } from "@/lib/server/store";
 
 export const metadata: Metadata = {
@@ -51,6 +52,9 @@ export default async function SitemapPage() {
   // The Case studies section only renders when at least one study is published.
   // (Admin edits revalidate the whole site, so this stays in sync.)
   const hasCaseStudies = (await getCaseStudies({ publishedOnly: true })).length > 0;
+  const site = await getPageContent("site");
+  const mainNav = site.nav;
+  const footerNav = site.footer.groups;
 
   const toGroup = (title: string, blurb: string, links: Link[]): SitemapGroup => ({
     title,

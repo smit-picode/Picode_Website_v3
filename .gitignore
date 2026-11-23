@@ -41,3 +41,6 @@ next-env.d.ts
 # project docs / local tooling (not part of the app)
 /requirements
 /.claude
+
+# Local env template: kept out of git (real values go in .env.local)
+.env.example

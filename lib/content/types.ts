@@ -128,6 +128,11 @@ export const caseStudyServiceSchema = z.object({
   description: z.string().trim().min(5, "Add a short description").max(200),
 });
 
+export const caseStudyFactSchema = z.object({
+  value: z.string().trim().min(1, "Add a value").max(16),
+  label: z.string().trim().min(1, "Add a label").max(40),
+});
+
 export const caseStudySchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(2, "Project name is required").max(40),
@@ -154,6 +159,26 @@ export const caseStudySchema = z.object({
   mobileImage: mediaPath,
   published: z.boolean().default(true),
   order: z.number().int().default(0),
+
+  /* ---- Case-study write-up (all optional) ---- */
+  /** Where the client is based, e.g. "Dubai, UAE". */
+  location: z.string().trim().max(60).default(""),
+  /** The problem the client brought to us. */
+  challenge: z.string().trim().max(420).default(""),
+  /** What changed once it shipped. Keep it factual. */
+  outcome: z.string().trim().max(420).default(""),
+  /** Up to three headline numbers or facts, e.g. { value: "23,000+", label: "activities to discover" }. */
+  facts: z.array(caseStudyFactSchema).max(3).default([]),
+  /** Platforms and technology, shown as chips. */
+  stack: z.array(z.string().trim().min(1).max(30)).max(8).default([]),
+  /** Key product features; they also label the generated screens. */
+  features: z.array(z.string().trim().min(1).max(30)).max(4).default([]),
 });
 
 export type CaseStudy = z.infer<typeof caseStudySchema>;
+export type CaseStudyFact = z.infer<typeof caseStudyFactSchema>;
+
+/** Fills fields added after a record was saved, so older data keeps working. */
+export function withCaseStudyDefaults(c: CaseStudy): CaseStudy {
+  return { ...c, location: c.location ?? "", challenge: c.challenge ?? "", outcome: c.outcome ?? "", facts: c.facts ?? [], stack: c.stack ?? [], features: c.features ?? [] };
+}

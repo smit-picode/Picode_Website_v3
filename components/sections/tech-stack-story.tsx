@@ -12,7 +12,8 @@ import {
 import { useTheme } from "next-themes";
 import { ScrollHint, useAutoplay, useWheelSteps } from "@/components/motion/autoplay";
 import { useScrollActiveIntoView } from "@/components/motion/use-scroll-active-into-view";
-import { TechStackExplorer, type TechCategory } from "@/components/sections/tech-stack-explorer";
+import { BrandIcon, TechStackExplorer, type TechCategory } from "@/components/sections/tech-stack-explorer";
+import { Accent } from "@/components/ui/accent";
 import { Callouts } from "@/components/sections/tech-stack-3d/callouts";
 import type { TrackStore } from "@/components/sections/tech-stack-3d/scene";
 import { Container, Eyebrow } from "@/components/ui/container";
@@ -71,18 +72,20 @@ type P = MotionValue<number>;
 /* Entry                                                                */
 /* ------------------------------------------------------------------ */
 
-function Heading() {
+type HeadingText = { eyebrow: string; title: string };
+
+function Heading({ eyebrow, title }: HeadingText) {
   return (
     <>
-      <Eyebrow center>Our tech stack</Eyebrow>
+      <Eyebrow center>{eyebrow}</Eyebrow>
       <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl lg:mt-4 lg:text-[2.75rem] lg:leading-tight">
-        From pixels to <span className="text-gradient-primary">servers</span>
+        <Accent text={title} />
       </h2>
     </>
   );
 }
 
-export function TechStackStory({ categories }: { categories: TechCategory[] }) {
+export function TechStackStory({ categories, eyebrow, title }: { categories: TechCategory[] } & HeadingText) {
   const reduce = useReducedMotion();
   const [webgl, setWebgl] = useState(true);
   useEffect(() => setWebgl(supportsWebGL()), []);
@@ -92,7 +95,7 @@ export function TechStackStory({ categories }: { categories: TechCategory[] }) {
     return (
       <div className="py-24 lg:py-32">
         <Container className="text-center">
-          <Heading />
+          <Heading eyebrow={eyebrow} title={title} />
         </Container>
         <Container className="mt-12">
           <TechStackExplorer categories={categories} />
@@ -100,10 +103,10 @@ export function TechStackStory({ categories }: { categories: TechCategory[] }) {
       </div>
     );
   }
-  return <Story scenes={ordered} />;
+  return <Story scenes={ordered} heading={{ eyebrow, title }} />;
 }
 
-function Story({ scenes }: { scenes: TechCategory[] }) {
+function Story({ scenes, heading }: { scenes: TechCategory[]; heading: HeadingText }) {
   const trackRef = useRef<HTMLDivElement>(null);
   // Plays scene by scene while on screen; the 3D transitions run between the settle points.
   const auto = useAutoplay(trackRef, { stops: SETTLE, initial: 0, hold: 5, travel: 3.4, wrap: "rewind" });
@@ -139,10 +142,10 @@ function Story({ scenes }: { scenes: TechCategory[] }) {
 
   return (
     <div ref={trackRef} data-tech-story className="relative">
-      <div className="flex h-[100svh] max-h-[1000px] min-h-[680px] flex-col pb-4 pt-20 sm:pt-24">
+      <div className="relative flex h-[100svh] max-h-[1000px] min-h-[680px] flex-col pb-4 pt-20 sm:pt-24">
         {/* Title + scene tabs */}
         <Container className="relative z-20 flex flex-col items-center text-center">
-          <Heading />
+          <Heading {...heading} />
 
           <div ref={tabsStripRef} className="no-scrollbar -mx-4 mt-5 max-w-[calc(100%+2rem)] overflow-x-auto px-4 pb-1 lg:mt-6">
             <div
@@ -208,7 +211,6 @@ function Story({ scenes }: { scenes: TechCategory[] }) {
               {ready && <Callouts key={scene.id} category={scene} sceneIndex={active} track={track} />}
             </>
           ) : null}
-          <ScrollHint show={wheel.hover || wheel.peek} index={active} count={N} noun="layer" className="inset-x-0 bottom-[16%]" />
           {/* Loader until the 3D scene has downloaded and drawn its first frames */}
           <div
             className={cn(
@@ -219,8 +221,42 @@ function Story({ scenes }: { scenes: TechCategory[] }) {
             <StagePlaceholder />
           </div>
         </div>
+        {/* Phones: the side callouts don't fit, so the layer's tools are listed under the stage. */}
+        <MobileTools key={scene.id} category={scene} />
+        {/* Below the stage (outside its fade mask) so it never covers the 3D scene */}
+        <ScrollHint show={wheel.hover || wheel.peek} index={active} count={N} noun="layer" className="inset-x-0 bottom-1" />
       </div>
     </div>
+  );
+}
+
+function MobileTools({ category }: { category: TechCategory }) {
+  const items = category.items.slice(0, 8);
+  return (
+    <Container className="relative z-10 -mt-6 md:hidden">
+      <ul aria-label={`${category.label} tools`} className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-4">
+        {items.map((t, i) => (
+          <motion.li
+            key={t.name}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 + i * 0.04, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="flex min-w-0 items-center gap-2 rounded-xl border border-gray-200/70 bg-surface/85 px-2.5 py-2 shadow-[0_8px_20px_-14px_rgba(15,23,42,0.35)] backdrop-blur-md"
+          >
+            <span
+              className="flex size-7 shrink-0 items-center justify-center rounded-lg border"
+              style={{ backgroundColor: `${t.hex}12`, borderColor: `${t.hex}30` }}
+            >
+              <BrandIcon tech={t} className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-display text-[0.8125rem] font-semibold leading-tight text-gray-900">{t.name}</span>
+              <span className="block truncate text-[0.625rem] leading-tight text-gray-500">{t.use}</span>
+            </span>
+          </motion.li>
+        ))}
+      </ul>
+    </Container>
   );
 }
 

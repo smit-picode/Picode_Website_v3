@@ -10,7 +10,8 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { ArrowLeft, ArrowUp, Check, Sparkles, X } from "lucide-react";
-import { FAQ_TOPICS, FAQS, GREETING, GREETING_REPLIES, INTENTS, type Faq, type Intent } from "@/lib/content/assistant-faq";
+import { GREETING, INTENTS, type Faq, type Intent } from "@/lib/content/assistant-faq";
+import type { AssistantContent } from "@/lib/content/page-content";
 import type { ContactResponse } from "@/lib/validations/contact";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { cn, replyWhen } from "@/lib/utils";
@@ -98,10 +99,39 @@ const normalise = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const FAQ_KEYS = FAQS.map((f) => ({ f, keys: f.keys.map((k) => new RegExp(`(^|[^a-z])${k}`)) }));
+type FaqIndex = { f: Faq; keys: RegExp[] }[];
+
+/** Compiles each FAQ's trigger words once (an invalid pattern is skipped rather than breaking the chat). */
+function indexFaqs(faqs: Faq[]): FaqIndex {
+  return faqs.map((f) => ({
+    f,
+    keys: f.keys.flatMap((k) => {
+      try {
+        return [new RegExp(`(^|[^a-z])${k}`)];
+      } catch {
+        return [];
+      }
+    }),
+  }));
+}
+
+/**
+ * The assistant's FAQs live in the database (Admin → Pages → Assistant FAQs) and are fetched
+ * once per visit, in the background, shortly after the page loads.
+ */
+let contentPromise: Promise<AssistantContent> | null = null;
+export function loadAssistantContent() {
+  contentPromise ??= fetch("/api/assistant")
+    .then((r) => (r.ok ? (r.json() as Promise<AssistantContent>) : Promise.reject(new Error(String(r.status)))))
+    .catch((e) => {
+      contentPromise = null; // retry on next open
+      throw e;
+    });
+  return contentPromise;
+}
 
 /** Best FAQ for a typed question: keyword hits count double, plain word overlap once. */
-function matchFaq(text: string): Faq | null {
+function matchFaq(text: string, FAQ_KEYS: FaqIndex): Faq | null {
   const words = (s: string) => new Set((s.match(/[a-z]{4,}/g) ?? []).filter((w) => !STOP.has(w)));
   const asked = words(text);
   let best: Faq | null = null;
@@ -125,13 +155,13 @@ type Understood =
   | { kind: "unknown" };
 
 /** Work out what a typed message is: small talk, a known question, or something for the team. */
-function understand(raw: string): Understood {
+function understand(raw: string, index: FaqIndex): Understood {
   const text = normalise(raw);
   const rest = text.replace(GREETING, "").replace(/^[\s,!.?]+/, "").trim();
   const greeted = rest.length < text.length;
   if (greeted && !rest) return { kind: "greeting" };
   for (const intent of INTENTS) if (intent.patterns.some((p) => p.test(rest))) return { kind: "intent", intent };
-  const faq = matchFaq(rest);
+  const faq = matchFaq(rest, index);
   if (faq) return { kind: "faq", faq, greeted };
   return { kind: "unknown" };
 }
@@ -142,6 +172,17 @@ function understand(raw: string): Understood {
 
 export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, responseTime }: Props) {
   const [input, setInput] = useState("");
+  const [content, setContent] = useState<AssistantContent | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadAssistantContent()
+      .then((c) => live && setContent(c))
+      .catch(() => live && setContent({ welcome: "How can I help? Type your question and our team will get back to you.", greetings: ["Hi there! 👋 How can I help you today?"], topics: [], faqs: [] }));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const faqIndex = useMemo(() => indexFaqs(content?.faqs ?? []), [content]);
   const [stage, setStage] = useState<Stage>("chat");
   const [typing, setTyping] = useState(false);
   const [topic, setTopic] = useState<string | null>(null);
@@ -177,21 +218,21 @@ export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, 
     return () => list.forEach((t) => window.clearTimeout(t));
   }, []);
 
-  // Greet once.
+  // Greet once (as soon as the assistant's content has loaded).
   useEffect(() => {
-    if (messages.length) return;
+    if (messages.length || !content) return;
     const h = new Date().getHours();
     const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
     setMessages([
       {
         id: uid(),
         role: "assistant",
-        content: `${part}! 👋 I'm Picode's assistant. Pick a topic below, or type your question and I'll make sure our team gets back to you.`,
+        content: `${part}! 👋 ${content.welcome}`,
         at: Date.now(),
       },
     ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [content]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -238,10 +279,10 @@ export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, 
 
     if (stage === "chat") {
       setPending(null);
-      const u = understand(text);
+      const u = understand(text, faqIndex);
       if (u.kind === "greeting") {
         setTopic(null);
-        return reply(pick(GREETING_REPLIES));
+        return reply(pick(content?.greetings.length ? content.greetings : ["Hi there! 👋 How can I help you today?"]));
       }
       if (u.kind === "intent") {
         if (u.intent.action === "lead") return startLead(text, pick(u.intent.answers));
@@ -325,11 +366,11 @@ export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, 
           tone: "back" as const,
         },
       ];
-    if (!topic) return FAQ_TOPICS.map((t) => ({ label: t.label, onPick: () => setTopic(t.id) }));
-    const left = FAQS.filter((f) => f.topic === topic && !asked.includes(f.id));
+    if (!topic) return (content?.topics ?? []).map((t) => ({ label: t.label, onPick: () => setTopic(t.id) }));
+    const left = (content?.faqs ?? []).filter((f) => f.topic === topic && !asked.includes(f.id));
     return [...left.map((f) => ({ label: f.q, onPick: () => answer(f) })), { label: "Other topics", onPick: () => setTopic(null), tone: "back" as const }];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, typing, topic, asked, pending]);
+  }, [stage, typing, topic, asked, pending, content]);
 
   const placeholder = stage === "name" ? "Your name" : stage === "chat" ? "Type your question…" : "you@company.com";
 
