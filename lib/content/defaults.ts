@@ -82,7 +82,7 @@ export const defaultCaseStudies: CaseStudy[] = [
     summary:
       "MazingDay suggests what to do next, for yourself or the people you love, from a library of more than 23,000 activities, including ones you'd never have thought of.",
     challenge:
-      "Turn a very large catalogue of activities into suggestions that feel personal, and make planning and booking them effortless on a phone, for a subscription product that has to earn its place every month.",
+      "Turn a very large catalogue of activities into suggestions that feel personal, and make planning and booking them easy on a phone, for a subscription product that has to earn its place every month.",
     services: [
       {
         title: "UI/UX design",
@@ -152,11 +152,11 @@ export const defaultCaseStudies: CaseStudy[] = [
     services: [
       {
         title: "Custom Shopify frontend",
-        description: "A bespoke headless storefront on Shopify's Storefront API that reflects the brand's high-end, architectural design.",
+        description: "A custom headless storefront on Shopify's Storefront API that reflects the brand's high-end, architectural design.",
       },
       {
         title: "Performance & prerendering",
-        description: "Server rendering, prerendering and SEO best practice for fast loads and a seamless browsing experience.",
+        description: "Server rendering, prerendering and SEO best practice for fast loads and smooth browsing.",
       },
     ],
     outcome:

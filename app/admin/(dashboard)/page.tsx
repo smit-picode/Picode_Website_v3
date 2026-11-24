@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Database, Download, FileText, FolderKanban, Inbox, Mail, MailOpen, PenSquare, UserRoundSearch } from "lucide-react";
 import { ApplicationsBoard } from "@/components/admin/applications-board";
 import { BlogManager } from "@/components/admin/blog-manager";
@@ -12,24 +13,58 @@ import { JobsManager } from "@/components/admin/jobs-manager";
 import { OfficesManager } from "@/components/admin/offices-manager";
 import { PageEditor } from "@/components/admin/page-editor";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { SeoEditor } from "@/components/admin/seo-editor";
+import { DEFAULT_SEO, SEO_PAGES, type SeoPageKey } from "@/lib/content/seo";
+import { getSeo } from "@/lib/server/seo";
+import { siteConfig } from "@/lib/site";
+import { SocialStudio } from "@/components/admin/social-studio";
+import { listSocialPosts } from "@/lib/server/social";
 import { requireAdmin } from "@/lib/server/auth";
 import { stripImages } from "@/lib/content/blog";
 import { listPosts } from "@/lib/server/blog";
 import { listApplications, listJobs } from "@/lib/server/careers";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime, type Preferences } from "@/lib/format";
 import { getServicesContent, servicesContentIsCustom } from "@/lib/server/site-content";
 import { mailStatus } from "@/lib/server/mail-config";
-import { PAGE_KEYS, type PageKey } from "@/lib/content/page-content";
+import { PAGE_ADMIN_HREF, PAGE_KEYS, PAGE_LABELS, type PageKey } from "@/lib/content/page-content";
 import { getPageContent, pageContentUpdatedAt } from "@/lib/server/page-content";
 import { getCaseStudies, getOffices, getPreferences, getSettings, getSmtp, listInquiries } from "@/lib/server/store";
 
-type Tab = "overview" | "inquiries" | "jobs" | "applications" | "pages" | "services" | "legal" | "blog" | "case-studies" | "offices" | "settings" | "preferences";
+const TABS = [
+  "overview",
+  "inquiries",
+  "applications",
+  "home",
+  "about",
+  "services",
+  "case-studies",
+  "blog",
+  "careers",
+  "contact",
+  "legal",
+  "navigation",
+  "assistant",
+  "offices",
+  "social",
+  "settings",
+  "preferences",
+] as const;
+type Tab = (typeof TABS)[number];
 
-export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; job?: string; page?: string } }) {
+/** Tabs that are just one page's text. */
+const TEXT_TABS: Partial<Record<Tab, PageKey>> = { home: "home", about: "about", contact: "contact", navigation: "site", assistant: "assistant" };
+
+export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; job?: string; page?: string; view?: string; post?: string } }) {
   await requireAdmin();
-  const tab: Tab = (["overview", "inquiries", "jobs", "applications", "pages", "services", "legal", "blog", "case-studies", "offices", "settings", "preferences"] as const).includes(searchParams.tab as Tab)
-    ? (searchParams.tab as Tab)
-    : "overview";
+  // Old addresses (the former "Pages" module and the "Jobs" tab) still work.
+  if (searchParams.tab === "pages") {
+    const k = (PAGE_KEYS as readonly string[]).includes(searchParams.page ?? "") ? (searchParams.page as PageKey) : "home";
+    redirect(PAGE_ADMIN_HREF[k]);
+  }
+  if (searchParams.tab === "jobs") redirect("/admin?tab=careers");
+  const tab: Tab = (TABS as readonly string[]).includes(searchParams.tab ?? "") ? (searchParams.tab as Tab) : "overview";
+  const textView = searchParams.view === "text";
+  const seoView = searchParams.view === "seo";
 
   const [inquiries, offices, settings, caseStudies, preferences] = await Promise.all([
     listInquiries(),
@@ -59,16 +94,55 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     );
   }
 
-  if (tab === "jobs" || tab === "applications") {
+  const pageText = async (page: PageKey, title: string, views?: React.ReactNode) => {
+    const [doc, updatedAt] = await Promise.all([getPageContent(page), pageContentUpdatedAt().catch(() => ({}) as Partial<Record<PageKey, string>>)]);
+    return (
+      <>
+        <PageTitle title={title} subtitle={pageSubtitle(page, updatedAt[page], preferences)} />
+        {views}
+        <PageEditor page={page} doc={doc as Record<string, unknown>} />
+      </>
+    );
+  };
+
+  /** The SEO tab: search & sharing settings for the page(s) behind this admin section. */
+  const seoPage = async (keys: SeoPageKey[], title: string, views: React.ReactNode) => {
+    const seo = await getSeo();
+    return (
+      <>
+        <PageTitle title={title} subtitle="How this page shows up in Google and when it's shared. Saving updates the live page." />
+        {views}
+        <SeoEditor
+          siteUrl={siteConfig.url}
+          pages={keys.map((k) => {
+            const info = SEO_PAGES.find((x) => x.key === k)!;
+            return { pageKey: k, label: info.label, path: info.path, value: seo[k], defaults: DEFAULT_SEO[k] };
+          })}
+        />
+      </>
+    );
+  };
+
+  const textPage = TEXT_TABS[tab];
+  const SEO_FOR: Partial<Record<Tab, SeoPageKey>> = { home: "home", about: "about", contact: "contact" };
+  const seoKey = SEO_FOR[tab];
+  if (seoKey && seoView) return seoPage([seoKey], PAGE_LABELS[textPage!].title, <Views tab={tab} active="seo" />);
+  if (textPage) return pageText(textPage, PAGE_LABELS[textPage].title, seoKey ? <Views tab={tab} active="main" /> : undefined);
+
+  if (tab === "careers" && seoView) return seoPage(["careers"], "Careers", <Views tab="careers" active="seo" first="Job posts" />);
+  if (tab === "careers" && textView) return pageText("careers", "Careers", <Views tab="careers" active="text" first="Job posts" />);
+
+  if (tab === "careers" || tab === "applications") {
     const careers = await loadCareers();
     if (!careers) return <CareersUnavailable />;
     const { jobs, applications } = careers;
-    if (tab === "jobs") {
+    if (tab === "careers") {
       const counts: Record<string, number> = {};
       for (const a of applications) if (a.jobId) counts[a.jobId] = (counts[a.jobId] ?? 0) + 1;
       return (
         <>
-          <PageTitle title="Job posts" subtitle="Roles shown on the careers page. Each post gets its own page with an apply form." />
+          <PageTitle title="Careers" subtitle="Roles shown on the careers page. Each post gets its own page with an apply form." />
+          <Views tab="careers" active="main" first="Job posts" />
           <JobsManager jobs={jobs} applicationCounts={counts} />
         </>
       );
@@ -84,17 +158,23 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     );
   }
 
+  if (tab === "services" && seoView) return seoPage(["services"], "Services", <Views tab="services" active="seo" first="Services & sections" />);
+  if (tab === "services" && textView) return pageText("servicesPage", "Services", <Views tab="services" active="text" first="Services & sections" />);
+
   if (tab === "services") {
     const isCustom = await servicesContentIsCustom().catch(() => null);
     if (isCustom === null) return <CareersUnavailable />;
     const content = await getServicesContent();
     return (
       <>
-        <PageTitle title="Services page" subtitle="Pick a section on the left, then edit its content on the right. Switches show or hide things on /services without deleting them." />
+        <PageTitle title="Services" subtitle="Pick a section on the left, then edit its content on the right. Switches show or hide things on /services without deleting them." />
+        <Views tab="services" active="main" first="Services & sections" />
         <ServicesEditor initial={content} isCustom={isCustom} />
       </>
     );
   }
+
+  if (tab === "legal" && seoView) return seoPage(["privacy", "terms"], "Legal pages", <Views tab="legal" active="seo" />);
 
   if (tab === "legal") {
     const docs = await Promise.all([getLegalDocumentForAdmin("privacy"), getLegalDocumentForAdmin("terms")]).catch((error) => {
@@ -105,21 +185,14 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     return (
       <>
         <PageTitle title="Legal pages" subtitle="Edit the Privacy Policy and Terms of Service shown on /privacy and /terms." />
+        <Views tab="legal" active="main" />
         <LegalEditor docs={{ privacy: docs[0], terms: docs[1] }} />
       </>
     );
   }
 
-  if (tab === "pages") {
-    const page: PageKey = (PAGE_KEYS as readonly string[]).includes(searchParams.page ?? "") ? (searchParams.page as PageKey) : "home";
-    const [doc, updatedAt] = await Promise.all([getPageContent(page), pageContentUpdatedAt().catch(() => ({}))]);
-    return (
-      <>
-        <PageTitle title="Pages" subtitle="The text on the website's pages, the site assistant and the navigation. Changes go live when you save." />
-        <PageEditor page={page} doc={doc as Record<string, unknown>} updatedAt={updatedAt} preferences={preferences} />
-      </>
-    );
-  }
+  if (tab === "blog" && seoView) return seoPage(["blog"], "Blog", <Views tab="blog" active="seo" first="Articles" />);
+  if (tab === "blog" && textView) return pageText("blog", "Blog", <Views tab="blog" active="text" first="Articles" />);
 
   if (tab === "blog") {
     const posts = await listPosts({ includeDrafts: true }).catch(() => null);
@@ -127,7 +200,28 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     return (
       <>
         <PageTitle title="Blog" subtitle="Articles on /blog. Click an article to edit it; a future publish date schedules it." />
+        <Views tab="blog" active="main" first="Articles" />
         <BlogManager posts={posts.map((p) => ({ ...p, body: stripImages(p.body) }))} dateFormat={preferences.dateFormat} />
+      </>
+    );
+  }
+
+  if (tab === "social") {
+    const posts = await listSocialPosts().catch((error) => {
+      console.error("[admin] Social posts unavailable:", error);
+      return null;
+    });
+    if (!posts) return <CareersUnavailable />;
+    const editId = searchParams.post?.slice(0, 64);
+    return (
+      <>
+        {!editId && (
+          <PageTitle
+            title="Social posts"
+            subtitle="LinkedIn carousels and single images in Picode branding. Edit the text, preview it live, then download PNGs (ZIP) or a PDF."
+          />
+        )}
+        <SocialStudio posts={posts} editId={editId} dateFormat={preferences.dateFormat} />
       </>
     );
   }
@@ -193,7 +287,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
         {[
           { href: "/admin?tab=inquiries", icon: Inbox, title: "Read inquiries", text: newInquiries ? `${newInquiries} waiting for a reply` : "You're all caught up" },
           { href: "/admin/blog/new", icon: PenSquare, title: "Write an article", text: "Opens the blog editor" },
-          { href: "/admin?tab=pages&page=home", icon: FileText, title: "Edit the homepage", text: "Hero, offerings, tech stack…" },
+          { href: "/admin?tab=home", icon: FileText, title: "Edit the homepage", text: "Hero, offerings, tech stack…" },
           { href: "/admin?tab=case-studies", icon: FolderKanban, title: "Add a case study", text: "Show off a shipped project" },
         ].map(({ href, icon: Icon, title, text }) => (
           <Link
@@ -291,6 +385,42 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
         </section>
       </div>
     </>
+  );
+}
+
+function pageSubtitle(page: PageKey, savedAt: string | undefined, preferences: Preferences) {
+  const info = PAGE_LABELS[page];
+  return savedAt ? `${info.description} Last saved ${formatDateTime(savedAt, preferences)}.` : info.description;
+}
+
+/**
+ * Tabs of one admin section: its own content (e.g. Job posts) when it has one, the text on its
+ * website page ("Page content"), and the page's search & sharing settings ("SEO").
+ */
+function Views({ tab, active, first }: { tab: Tab; active: "main" | "text" | "seo"; first?: string }) {
+  const items = first
+    ? [
+        { label: first, href: `/admin?tab=${tab}`, on: active === "main" },
+        { label: "Page content", href: `/admin?tab=${tab}&view=text`, on: active === "text" },
+        { label: "SEO", href: `/admin?tab=${tab}&view=seo`, on: active === "seo" },
+      ]
+    : [
+        { label: "Page content", href: `/admin?tab=${tab}`, on: active !== "seo" },
+        { label: "SEO", href: `/admin?tab=${tab}&view=seo`, on: active === "seo" },
+      ];
+  return (
+    <nav aria-label="Views" className="-mt-3 mb-8 flex gap-1 border-b border-gray-200">
+      {items.map((v) => (
+        <Link
+          key={v.href}
+          href={v.href}
+          aria-current={v.on ? "page" : undefined}
+          className={`-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors ${v.on ? "border-primary text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+        >
+          {v.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

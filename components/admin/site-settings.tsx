@@ -29,7 +29,7 @@ const SAMPLE = new Date(2026, 10, 19, 14, 5);
 
 export function SiteSettings({ preferences, smtp, mailStatus }: { preferences: Preferences; smtp: SmtpView | null; mailStatus: MailStatus }) {
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid items-start gap-6 xl:grid-cols-2">
       <FormatsCard preferences={preferences} />
       <EmailCard smtp={smtp} status={mailStatus} />
       <ExportCard />
@@ -198,7 +198,7 @@ function EmailCard({ smtp, status }: { smtp: SmtpView | null; status: MailStatus
               type="password"
               label="Password"
               autoComplete="new-password"
-              placeholder={smtp?.hasPassword ? "•••••••• (saved — leave blank to keep)" : "App password or secret key"}
+              placeholder={smtp?.hasPassword ? "•••••••• (saved, leave blank to keep)" : "App password or secret key"}
               disabled={clearPw}
               error={e.password}
             />

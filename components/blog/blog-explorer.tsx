@@ -3,20 +3,20 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
-import { ArrowUpRight, Clock, Search, SearchX, X } from "lucide-react";
+import { ArrowUpRight, Search, SearchX, X } from "lucide-react";
 import { BlogCover } from "@/components/blog/cover";
 import { Container, Eyebrow } from "@/components/ui/container";
-import { BLOG_CATEGORIES, readingMinutes, type BlogPost } from "@/lib/content/blog";
+import { BLOG_CATEGORIES, type BlogPost } from "@/lib/content/blog";
 import type { BlogPageContent } from "@/lib/content/page-content";
 import { formatDate, type DateFormat } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Card = BlogPost & { minutes: number };
+type Card = BlogPost;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** The /blog index: hero with a shuffling cover deck, topic ribbon, featured + latest, live search + topic tabs, editorial grid. */
 export function BlogExplorer({ posts, dateFormat, copy }: { posts: BlogPost[]; dateFormat: DateFormat; copy: BlogPageContent }) {
-  const cards: Card[] = useMemo(() => posts.map((p) => ({ ...p, minutes: readingMinutes(p.body) })), [posts]);
+  const cards: Card[] = posts;
   const featured = cards.find((p) => p.featured) ?? cards[0];
   const latest = cards.filter((p) => p.slug !== featured?.slug).slice(0, 2);
   const [topic, setTopic] = useState<string>("All");
@@ -40,7 +40,6 @@ export function BlogExplorer({ posts, dateFormat, copy }: { posts: BlogPost[]; d
   const topics = useMemo(() => ["All", ...BLOG_CATEGORIES.filter((c) => cards.some((p) => p.category === c))], [cards]);
   const counts = useMemo(() => Object.fromEntries(topics.map((t) => [t, t === "All" ? cards.length : cards.filter((p) => p.category === t).length])), [topics, cards]);
   const tags = useMemo(() => [...new Set(cards.flatMap((p) => p.tags))].slice(0, 18), [cards]);
-  const avg = cards.length ? Math.round(cards.reduce((s, p) => s + p.minutes, 0) / cards.length) : 0;
 
   const filtering = topic !== "All" || q.trim() !== "";
   const list = useMemo(() => {
@@ -114,7 +113,6 @@ export function BlogExplorer({ posts, dateFormat, copy }: { posts: BlogPost[]; d
                 {[
                   [cards.length, cards.length === 1 ? "article" : "articles"],
                   [topics.length - 1, topics.length === 2 ? "topic" : "topics"],
-                  [avg, "min avg. read"],
                 ].map(([n, label]) => (
                   <motion.div key={String(label)} variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }} className="flex items-baseline gap-2">
                     <dt className="sr-only">{label}</dt>
@@ -418,14 +416,13 @@ function DeckFace({ post, front }: { post: Card; front?: boolean }) {
       <div className="absolute inset-x-0 bottom-0 p-6">
         <p className="font-display text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-white/75">{post.category}</p>
         <p className="mt-2 line-clamp-2 font-display text-xl font-semibold leading-snug text-white">{post.title}</p>
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-white/70">
-          <Clock className="size-3.5" aria-hidden /> {post.minutes} min read
-          {front && (
-            <span className="ml-auto flex size-9 items-center justify-center rounded-full bg-white text-gray-900 transition-transform duration-300 group-hover:rotate-45">
+        {front && (
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-white/70">
+            <span className="ml-auto flex size-9 items-center justify-center theme-light rounded-full bg-white text-gray-900 transition-transform duration-300 group-hover:rotate-45">
               <ArrowUpRight className="size-4" aria-hidden />
             </span>
-          )}
-        </p>
+          </p>
+        )}
       </div>
     </div>
   );
@@ -465,10 +462,6 @@ function Meta({ post, dateFormat }: { post: Card; dateFormat: DateFormat }) {
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
       <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, dateFormat)}</time>
-      <span className="size-1 rounded-full bg-gray-300" aria-hidden />
-      <span className="inline-flex items-center gap-1">
-        <Clock className="size-3.5" aria-hidden /> {post.minutes} min read
-      </span>
     </span>
   );
 }
@@ -552,7 +545,7 @@ function LatestCard({ post, dateFormat }: { post: Card; dateFormat: DateFormat }
         <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-110">
           <BlogCover style={post.cover} category={post.category} seed={post.slug} className="size-full" />
         </div>
-        <span className="absolute right-4 top-4 flex size-9 translate-y-2 items-center justify-center rounded-full bg-white text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+        <span className="absolute right-4 top-4 flex size-9 translate-y-2 items-center justify-center theme-light rounded-full bg-white text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           <ArrowUpRight className="size-4" aria-hidden />
         </span>
       </div>
@@ -600,7 +593,7 @@ function PostCard({ post, index, dateFormat, query }: { post: Card; index: numbe
         <span className="absolute bottom-3 left-4 font-display text-5xl font-bold leading-none tracking-tighter text-white/25 transition-all duration-500 group-hover:text-white/60">
           {String(index).padStart(2, "0")}
         </span>
-        <span className="absolute right-4 top-4 flex size-10 translate-y-2 items-center justify-center rounded-full bg-white text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+        <span className="absolute right-4 top-4 flex size-10 translate-y-2 items-center justify-center theme-light rounded-full bg-white text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           <ArrowUpRight className="size-4" aria-hidden />
         </span>
       </div>

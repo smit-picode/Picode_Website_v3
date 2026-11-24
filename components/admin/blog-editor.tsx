@@ -192,7 +192,7 @@ export function BlogEditor({ post, dateFormat }: { post: BlogPost | null; dateFo
               />
             </div>
             {mode === "preview" && (
-              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-3xl">
+              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="site-preview mx-auto max-w-3xl">
                 <Markdown body={previewBody} />
               </motion.div>
             )}

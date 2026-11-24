@@ -53,9 +53,9 @@ export const services: Service[] = [
     icon: Bot,
     title: "Agentic Application Modernization",
     short: "Agentic Modernization",
-    tagline: "Your existing systems, now with a brain.",
+    tagline: "Your existing systems, made smarter.",
     summary:
-      "Modernize existing applications and build intelligent enterprise applications that integrate AI, automation and business workflows.",
+      "We update the applications you already run and build new ones that bring AI, automation and your business workflows together.",
     capabilities: [
       { icon: RefreshCcw, title: "Legacy modernization & re-engineering", text: "Move ageing systems to modern, maintainable stacks step by step, without a risky big-bang rewrite." },
       { icon: PanelsTopLeft, title: "AI-enabled business applications", text: "Operational workspaces where people and AI work on the same cases, data and decisions." },
@@ -64,7 +64,7 @@ export const services: Service[] = [
       { icon: GitBranch, title: "Orchestration, rules & approvals", text: "Workflow orchestration with business rules and human approvals exactly where they matter." },
     ],
     value: {
-      headline: "Improve productivity, reduce operating costs and modernize existing technology investments.",
+      headline: "Get more done, spend less on running costs and get more value from the technology you already own.",
       outcomes: [
         { label: "Productivity", text: "Teams spend time on decisions, not data entry." },
         { label: "Operating cost", text: "Less manual work and fewer systems to maintain." },
@@ -79,17 +79,17 @@ export const services: Service[] = [
     icon: MonitorSmartphone,
     title: "Custom Web & Mobile Application Development",
     short: "Web & Mobile Apps",
-    tagline: "Products your customers and teams love to use.",
-    summary: "Build scalable, secure and intuitive digital applications for businesses and their customers.",
+    tagline: "Apps your customers and teams actually like using.",
+    summary: "We build secure, easy-to-use web and mobile apps that keep up as you grow.",
     capabilities: [
-      { icon: Code2, title: "Custom web & enterprise apps", text: "Fast, accessible web applications engineered for scale, security and long life." },
+      { icon: Code2, title: "Custom web & enterprise apps", text: "Fast, accessible web applications built to be secure and to last." },
       { icon: Smartphone, title: "iOS, Android & cross-platform", text: "Native and cross-platform mobile apps with offline support, push and secure payments." },
       { icon: Layers, title: "SaaS & digital product engineering", text: "Multi-tenant platforms with billing, roles and analytics built in from day one." },
-      { icon: UserCircle2, title: "Customer & employee portals", text: "Self-service portals that cut support load and give people what they need, instantly." },
+      { icon: UserCircle2, title: "Customer & employee portals", text: "Self-service portals that cut support load and give people what they need without waiting." },
       { icon: Blocks, title: "End-to-end engineering", text: "UI/UX, frontend, backend and cloud from one team, with one accountable owner." },
     ],
     value: {
-      headline: "Accelerate digital product launches, improve customer experience and enable new business capabilities.",
+      headline: "Launch digital products sooner, give customers a better experience and open up new ways to do business.",
       outcomes: [
         { label: "Speed to market", text: "Weekly working demos and a launch plan from week one." },
         { label: "Customer experience", text: "Interfaces tested with real users before we build." },
@@ -104,8 +104,8 @@ export const services: Service[] = [
     icon: Workflow,
     title: "Intelligent Workflow & Process Automation",
     short: "Workflow Automation",
-    tagline: "From inbox chaos to processes that run themselves.",
-    summary: "Build applications that digitize and automate complex, manual or disconnected business processes.",
+    tagline: "From inbox chaos to processes that mostly run on their own.",
+    summary: "We build applications that take slow, manual or scattered processes and make them digital and automatic.",
     capabilities: [
       { icon: Workflow, title: "Workflow digitization & automation", text: "Paper, spreadsheets and email chains turned into clear, measurable digital flows." },
       { icon: BadgeCheck, title: "Approval & case management", text: "Cases, SLAs, escalations and audit trails, so nothing falls through the cracks." },
@@ -114,7 +114,7 @@ export const services: Service[] = [
       { icon: Network, title: "Integration across your systems", text: "Connects ERP, CRM, HR and finance tools so data moves without copy-paste." },
     ],
     value: {
-      headline: "Reduce manual effort, increase operational efficiency and improve processing speed and quality.",
+      headline: "Cut manual work, run operations more smoothly and process requests faster with fewer mistakes.",
       outcomes: [
         { label: "Manual effort", text: "Repetitive steps handled automatically, end to end." },
         { label: "Efficiency", text: "Clear queues, owners and SLAs across every team." },
@@ -130,7 +130,7 @@ export const services: Service[] = [
     title: "Data-Driven Applications & Intelligent Platforms",
     short: "Data-Driven Apps",
     tagline: "One live picture of your business, and what to do next.",
-    summary: "Develop business applications that combine operational data, analytics and intelligent decision-making.",
+    summary: "We build business applications that bring your data, analytics and AI-assisted decisions into one place.",
     capabilities: [
       { icon: Layers, title: "Data-centric enterprise apps", text: "Applications built around trustworthy, well-modelled business data." },
       { icon: LayoutDashboard, title: "Dashboards & command centers", text: "Interactive dashboards and live operational command centers for every level." },
@@ -174,7 +174,7 @@ export const industries: Industry[] = [
     icon: HeartPulse,
     name: "Healthcare & Medical",
     kicker: "Clinics, hospitals, healthtech",
-    intro: "Software that gives clinicians time back and patients a smoother journey, with privacy designed in from the first line.",
+    intro: "Software that gives clinicians time back and patients a smoother experience, with privacy built in from day one.",
     challenges: ["Clinicians buried in admin and duplicate data entry", "Missed appointments and long waiting lists", "Patient data scattered across systems"],
     solutions: [
       { service: "web-mobile", text: "Patient apps for booking, reminders, telehealth and results" },
@@ -208,7 +208,7 @@ export const industries: Industry[] = [
     icon: Building2,
     name: "Real Estate & PropTech",
     kicker: "Developers, brokers, property managers",
-    intro: "From first viewing to final handover, digital journeys that sell faster and portfolios that run themselves.",
+    intro: "From first viewing to final handover: online experiences that help you sell faster and portfolios that are easier to run.",
     challenges: ["Leads lost between portals, calls and spreadsheets", "Manual leasing, maintenance and rent collection", "No single view of a growing portfolio"],
     solutions: [
       { service: "web-mobile", text: "Listing platforms, virtual tours and buyer & tenant apps" },
@@ -243,7 +243,7 @@ export const industries: Industry[] = [
     name: "Retail & E-commerce",
     kicker: "Brands, marketplaces, D2C",
     intro: "Storefronts, loyalty and operations that turn browsers into regulars.",
-    challenges: ["Disconnected online and in-store journeys", "Stock and pricing decided on gut feel", "Support teams answering the same questions"],
+    challenges: ["Online and in-store experiences that don't connect", "Stock and pricing decided on gut feel", "Support teams answering the same questions"],
     solutions: [
       { service: "web-mobile", text: "Headless storefronts, marketplaces and loyalty apps" },
       { service: "data-driven-apps", text: "Demand forecasting and Customer 360" },

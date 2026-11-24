@@ -11,11 +11,12 @@ import { aboutClip } from "@/lib/content/media";
 import { iconByName } from "@/lib/content/icon-registry";
 import { getPageContent } from "@/lib/server/page-content";
 import { getOffices } from "@/lib/server/store";
+import { metadataFor } from "@/lib/server/seo";
 
-export const metadata: Metadata = {
-  title: "About Picode",
-  description: "Picode is a modern software engineering company specialising in intelligent, data-driven web and mobile applications.",
-};
+/** Title, description, keywords and sharing text come from Admin → About → SEO. */
+export function generateMetadata(): Promise<Metadata> {
+  return metadataFor("about");
+}
 
 export default async function AboutPage() {
   const [offices, c] = await Promise.all([getOffices(), getPageContent("about")]);
@@ -42,6 +43,7 @@ export default async function AboutPage() {
         </Container>
       </section>
 
+      {/* Who we help: one card per audience (icon, who it's for, their problem). */}
       <section className="bg-surface-muted/60 py-20 lg:py-28">
         <Container>
           <SectionHeading eyebrow={c.offerings.eyebrow} title={<Accent text={c.offerings.title} className="text-gradient-ai" />} />

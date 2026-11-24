@@ -10,11 +10,12 @@ import type { JobPost } from "@/lib/content/careers";
 import { listJobs } from "@/lib/server/careers";
 import { getPageContent } from "@/lib/server/page-content";
 import { getPublicSettings } from "@/lib/server/store";
+import { metadataFor } from "@/lib/server/seo";
 
-export const metadata: Metadata = {
-  title: "Careers",
-  description: "Build intelligent applications with Picode. Explore open roles in engineering, AI and design, or join our talent pool.",
-};
+/** Title, description, keywords and sharing text come from Admin → Careers → SEO. */
+export function generateMetadata(): Promise<Metadata> {
+  return metadataFor("careers");
+}
 
 // Job posts are managed in /admin, so always render the latest.
 export const dynamic = "force-dynamic";
@@ -82,16 +83,23 @@ export default async function CareersPage() {
               ))}
             </Stagger>
           </div>
+          {/* How we work: a vertical timeline (markers on a line), not cards, so it doesn't look
+              like the values grid on the About page. */}
           <div>
             <HudLabel>{c.values.label}</HudLabel>
-            <div className="mt-6 space-y-4">
-              {c.values.items.map((v) => (
-                <Reveal key={v.title} className="rounded-2xl border border-gray-200/70 bg-surface p-6">
-                  <h3 className="text-h3">{v.title}</h3>
-                  <p className="mt-1.5 text-body-sm text-gray-500">{v.body}</p>
-                </Reveal>
+            <ol className="relative mt-8 space-y-9 border-l border-gray-200 pl-8">
+              {c.values.items.map((v, i) => (
+                <li key={v.title} className="relative">
+                  <span aria-hidden className="absolute -left-[2.66rem] top-1 flex size-5 items-center justify-center rounded-full border-2 border-primary bg-surface">
+                    <span className="size-1.5 rounded-full bg-primary" />
+                  </span>
+                  <Reveal delay={i * 0.06}>
+                    <h3 className="text-h3">{v.title}</h3>
+                    <p className="mt-1.5 max-w-md text-body-sm text-gray-500">{v.body}</p>
+                  </Reveal>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </Container>
       </section>

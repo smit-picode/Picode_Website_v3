@@ -37,7 +37,7 @@ type Phase = {
   story: { headline: string; you: string; team: string; copilot: string };
 };
 
-/** Phases come from the database (Admin → Pages → Home); always five, one per illustration. */
+/** Phases come from the database (Admin → Home); always five, one per illustration. */
 const PhasesCtx = createContext<Phase[]>([]);
 const usePhases = () => useContext(PhasesCtx);
 const CopyCtx = createContext<HomeContent["lifecycle"] | null>(null);

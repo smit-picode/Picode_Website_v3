@@ -23,7 +23,7 @@ import { iconByName } from "@/lib/content/icon-registry";
 import type { HomeContent, OFFERING_SCENES } from "@/lib/content/page-content";
 import { cn } from "@/lib/utils";
 
-/** One offering as stored in the database (Admin → Pages → Home), with its icon and animation resolved. */
+/** One offering as stored in the database (Admin → Home), with its icon and animation resolved. */
 type Offering = Omit<HomeContent["offerings"]["items"][number], "icon" | "scene"> & {
   icon: LucideIcon;
   Scene: () => JSX.Element;

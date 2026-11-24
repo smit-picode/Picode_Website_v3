@@ -17,8 +17,9 @@ const config: Config = {
   theme: {
     container: {
       center: true,
-      padding: { DEFAULT: "1rem", sm: "1.5rem", lg: "2rem" },
-      screens: { "2xl": "1280px" },
+      // Full width up to 1720px (was 1280px), so wide screens aren't framed by empty margins.
+      padding: { DEFAULT: "1rem", sm: "1.5rem", lg: "2.5rem", "2xl": "3rem" },
+      screens: { "2xl": "1720px" },
     },
     extend: {
       colors: {

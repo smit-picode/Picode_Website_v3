@@ -7,12 +7,12 @@ import { ServicesHero } from "@/components/services/services-hero";
 import { visibleServicesContent } from "@/lib/content/services-content";
 import { getPageContent } from "@/lib/server/page-content";
 import { getServicesContent } from "@/lib/server/site-content";
+import { metadataFor } from "@/lib/server/seo";
 
-export const metadata: Metadata = {
-  title: "Services",
-  description:
-    "Agentic application modernization, custom web & mobile development, intelligent workflow automation and data-driven platforms for healthcare, finance, real estate, social and more.",
-};
+/** Title, description, keywords and sharing text come from Admin → Services → SEO. */
+export function generateMetadata(): Promise<Metadata> {
+  return metadataFor("services");
+}
 
 // Content is managed in /admin → Services.
 export const dynamic = "force-dynamic";

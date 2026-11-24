@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
 let instance: Lenis | null = null;
@@ -18,6 +19,43 @@ const HEADER_OFFSET = -88;
  * Disabled for users who prefer reduced motion.
  */
 export function SmoothScroll() {
+  const pathname = usePathname();
+  const first = useRef(true);
+  const fromHistory = useRef(false);
+
+  // Back/forward should restore the previous position, not jump to the top.
+  useEffect(() => {
+    const onPop = () => {
+      fromHistory.current = true;
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // A new page starts at the top (or at its #section), with Lenis kept in sync so it
+  // doesn't carry the previous page's scroll position over.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (fromHistory.current) {
+      fromHistory.current = false;
+      return;
+    }
+    const lenis = getLenis();
+    const target = window.location.hash ? document.querySelector(window.location.hash) : null;
+    if (target) {
+      window.setTimeout(() => {
+        if (lenis) lenis.scrollTo(target as HTMLElement, { offset: HEADER_OFFSET, immediate: true, force: true });
+        else (target as HTMLElement).scrollIntoView();
+      }, 50);
+      return;
+    }
+    if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 

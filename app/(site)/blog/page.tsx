@@ -4,12 +4,12 @@ import { stripImages, type BlogPost } from "@/lib/content/blog";
 import { listPosts } from "@/lib/server/blog";
 import { getPageContent } from "@/lib/server/page-content";
 import { getPreferences } from "@/lib/server/store";
+import { metadataFor } from "@/lib/server/seo";
 
-export const metadata: Metadata = {
-  title: "Blog",
-  description: "Insights on AI agents, application modernisation, workflow automation and data from the Picode team.",
-  alternates: { canonical: "/blog" },
-};
+/** Title, description, keywords and sharing text come from Admin → Blog → SEO. */
+export function generateMetadata(): Promise<Metadata> {
+  return metadataFor("blog");
+}
 
 // Posts are managed in /admin → Blog.
 export const dynamic = "force-dynamic";

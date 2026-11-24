@@ -142,7 +142,7 @@ export function ServicesCta() {
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-white/80">{cta.description}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <ButtonLink href={cta.primaryCta.href} size="lg" className="!bg-none bg-white !text-gray-900 ![text-shadow:none] hover:bg-white/90" rightIcon={<ArrowRight className="size-4" aria-hidden />}>
+              <ButtonLink href={cta.primaryCta.href} size="lg" className="theme-light !bg-none bg-white !text-gray-900 ![text-shadow:none] hover:bg-white/90" rightIcon={<ArrowRight className="size-4" aria-hidden />}>
                 {cta.primaryCta.label}
               </ButtonLink>
               <ButtonLink href={cta.secondaryCta.href} size="lg" variant="ghost" className="text-white hover:bg-white/10 hover:text-white">

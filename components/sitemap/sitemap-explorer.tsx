@@ -196,7 +196,11 @@ export function SitemapExplorer({ groups }: { groups: SitemapGroup[] }) {
           transition={{ delay: 0.12, duration: 0.7 }}
           className="mt-5 max-w-xl text-body-md text-gray-500"
         >
-          Hover the map to trace a path, click any node to jump straight there, or search for what you need.
+          {/* The map is hidden on phones, so the hint matches what's on screen. */}
+          <span className="md:hidden">Tap any page below to jump straight there, or search for what you need.</span>
+          <span className="hidden md:inline">
+            Hover the map to trace a path, click any node to jump straight there, or search for what you need.
+          </span>
         </motion.p>
 
         <motion.div

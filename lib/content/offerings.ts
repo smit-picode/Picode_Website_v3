@@ -44,7 +44,7 @@ export const offerings: Offering[] = [
     title: "Agentic Application Modernization",
     shortTitle: "Agentic Modernization",
     icon: Bot,
-    tagline: "Turn legacy systems into intelligent, AI-ready platforms.",
+    tagline: "Bring older systems up to date and ready for AI.",
     summary:
       "We modernize the applications your business already runs on and build intelligent enterprise applications that combine AI agents, automation and your business workflows, without a risky big-bang rewrite.",
     problems: [
@@ -56,10 +56,10 @@ export const offerings: Offering[] = [
       { title: "Legacy modernization & re-engineering", body: "Incremental, strangler-pattern migration of monoliths to modern, maintainable architectures." },
       { title: "AI-enabled business applications", body: "Operational workspaces where people and AI work side by side on real business tasks." },
       { title: "AI agents inside your apps", body: "Agents that read context, call your APIs and act, with guardrails, audit trails and human approval." },
-      { title: "Architecture & API modernization", body: "Clean APIs, event-driven integration and cloud-native services that unlock your data." },
+      { title: "Architecture & API modernization", body: "Clean APIs, event-driven integration and cloud-native services that make your data easy to use." },
       { title: "Workflow orchestration & rules", body: "Business rules, routing and human-in-the-loop approvals designed in from day one." },
     ],
-    value: "Improve productivity, reduce operating costs and modernize existing technology investments.",
+    value: "Get more done, spend less on running costs and get more value from the technology you already own.",
     outcomes: [
       { label: "Productivity", detail: "Agents handle the repetitive steps, people handle the judgement calls." },
       { label: "Lower run cost", detail: "Retire brittle infrastructure and licences incrementally." },
@@ -81,7 +81,7 @@ export const offerings: Offering[] = [
     title: "Custom Web & Mobile Application Development",
     shortTitle: "Web & Mobile Apps",
     icon: Smartphone,
-    tagline: "Digital products your customers and teams love to use.",
+    tagline: "Apps your customers and teams actually like using.",
     summary:
       "We design and engineer scalable, secure and intuitive web and mobile applications, from customer-facing products and SaaS platforms to the portals your employees use every day.",
     problems: [
@@ -96,7 +96,7 @@ export const offerings: Offering[] = [
       { title: "Customer & employee portals", body: "Self-service experiences that reduce support load and lift satisfaction." },
       { title: "End-to-end engineering", body: "UI/UX, frontend, backend and cloud. One accountable team." },
     ],
-    value: "Accelerate digital product launches, improve customer experience and enable new business capabilities.",
+    value: "Launch digital products sooner, give customers a better experience and open up new ways to do business.",
     outcomes: [
       { label: "Faster launch", detail: "From validated idea to production in focused, milestone-driven releases." },
       { label: "Better experience", detail: "Research-led UX that customers adopt and keep using." },
@@ -132,7 +132,7 @@ export const offerings: Offering[] = [
       { title: "AI task execution & decision support", body: "Agents that prepare, recommend and execute tasks under supervision." },
       { title: "Enterprise integration", body: "Connect ERP, CRM and line-of-business systems into one flow." },
     ],
-    value: "Reduce manual effort, increase operational efficiency and improve processing speed and quality.",
+    value: "Cut manual work, run operations more smoothly and process requests faster with fewer mistakes.",
     outcomes: [
       { label: "Less manual effort", detail: "Automate the repetitive steps across teams." },
       { label: "Faster cycle times", detail: "Requests move automatically to the right person." },
@@ -154,7 +154,7 @@ export const offerings: Offering[] = [
     title: "Data-Driven Applications & Intelligent Platforms",
     shortTitle: "Data-Driven Apps",
     icon: Database,
-    tagline: "From scattered data to operational visibility and better decisions.",
+    tagline: "Turn scattered data into a clear, live view and better decisions.",
     summary:
       "We develop business applications that combine operational data, analytics and intelligent decision-making, so the right people see the right insight at the moment they need to act.",
     problems: [
@@ -169,7 +169,7 @@ export const offerings: Offering[] = [
       { title: "Embedded analytics & AI insights", body: "Predictions and recommendations inside everyday workflows." },
       { title: "Data integration & monitoring", body: "Pipelines, APIs and real-time alerting across systems." },
     ],
-    value: "Transform business data into operational visibility, better decisions and actionable outcomes.",
+    value: "Turn business data into a live view of operations, better decisions and clear next steps.",
     outcomes: [
       { label: "Visibility", detail: "Live operational picture instead of month-end reports." },
       { label: "Better decisions", detail: "AI-assisted insight where work happens." },

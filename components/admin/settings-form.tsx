@@ -33,7 +33,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
   );
 
   return (
-    <form action={action} className="max-w-3xl rounded-2xl border border-gray-100 bg-surface p-6 shadow-soft sm:p-8" noValidate>
+    <form action={action} className="rounded-2xl border border-gray-100 bg-surface p-6 shadow-soft sm:p-8" noValidate>
       <p className="mb-6 text-sm text-gray-500">
         Untick a field to hide it on the website. Hidden fields are optional and keep their value, so you can switch them back on later.
       </p>

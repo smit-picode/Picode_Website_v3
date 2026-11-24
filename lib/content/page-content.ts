@@ -252,12 +252,27 @@ export type PageContentMap = {
 export const PAGE_LABELS: Record<PageKey, { title: string; description: string; href: string }> = {
   home: { title: "Home", description: "Hero, core offerings, AI lifecycle, tech stack and closing call to action.", href: "/" },
   about: { title: "About", description: "Mission, what we do, values, why Picode and the closing banner.", href: "/about" },
-  servicesPage: { title: "Services", description: "Headings and buttons on the services page. The services, industries, engagement models and FAQs are in Admin → Services.", href: "/services" },
+  servicesPage: { title: "Services", description: "Headings and buttons on the services page.", href: "/services" },
   careers: { title: "Careers", description: "Page header, talent pool, perks and how we work.", href: "/careers" },
   contact: { title: "Contact", description: "The project brief heading and the offices heading.", href: "/contact" },
-  blog: { title: "Blog", description: "The blog page header. Articles are in Admin → Blog.", href: "/blog" },
+  blog: { title: "Blog", description: "The header at the top of the blog page.", href: "/blog" },
   assistant: { title: "Assistant FAQs", description: "Greetings, topics and the answers the site assistant gives.", href: "/" },
   site: { title: "Navigation & footer", description: "Header links, footer description and footer link groups.", href: "/" },
+};
+
+/**
+ * Where each page's text is edited in the admin sidebar. Pages that also have their own
+ * module (services, blog, careers) keep their text in that module's "Page content" tab.
+ */
+export const PAGE_ADMIN_HREF: Record<PageKey, string> = {
+  home: "/admin?tab=home",
+  about: "/admin?tab=about",
+  servicesPage: "/admin?tab=services&view=text",
+  careers: "/admin?tab=careers&view=text",
+  contact: "/admin?tab=contact",
+  blog: "/admin?tab=blog&view=text",
+  assistant: "/admin?tab=assistant",
+  site: "/admin?tab=navigation",
 };
 
 /** Splits "From pixels to *servers*" into plain and accented parts. */

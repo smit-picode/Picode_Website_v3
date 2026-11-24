@@ -1,3 +1,4 @@
+import { Clock3 } from "lucide-react";
 import { BriefWizard } from "@/components/contact/brief-wizard";
 import { OfficesBand } from "@/components/contact/offices-band";
 import { Reveal } from "@/components/motion/primitives";
@@ -15,12 +16,21 @@ export async function ContactSection() {
       <div aria-hidden className="absolute inset-0 -z-20 bg-surface-muted" />
 
       <Container id="contact" className="scroll-mt-24 pt-24">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <Eyebrow center>{copy.brief.eyebrow}</Eyebrow>
-          <h2 className="mt-5 text-display-3">
-            <Accent text={copy.brief.title} />
-          </h2>
-          <p className="mx-auto mt-5 max-w-lg text-body-md text-gray-500">{copy.brief.description.replace("{reply}", replyWhen(settings.responseTime))}</p>
+        {/* Left-aligned heading with the reply note as a small card, instead of the centred
+            heading pattern used on other pages. */}
+        <Reveal className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <div className="max-w-2xl">
+            <Eyebrow>{copy.brief.eyebrow}</Eyebrow>
+            <h2 className="mt-5 text-display-3">
+              <Accent text={copy.brief.title} />
+            </h2>
+          </div>
+          <div className="flex max-w-md items-start gap-3 rounded-2xl border border-gray-200/80 bg-surface/80 p-5 shadow-soft backdrop-blur lg:mb-1">
+            <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-primary-soft text-primary-strong">
+              <Clock3 className="size-4" />
+            </span>
+            <p className="text-sm leading-relaxed text-gray-600">{copy.brief.description.replace("{reply}", replyWhen(settings.responseTime))}</p>
+          </div>
         </Reveal>
 
         <div className="mt-14 lg:mt-16">

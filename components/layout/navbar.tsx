@@ -17,7 +17,7 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Links come from the database (Admin → Pages → Navigation & footer). */
+/** Links come from the database (Admin → Navigation & footer). */
 export function Navbar({ nav: mainNav }: { nav: NavItem[] }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);

@@ -188,7 +188,7 @@ const PAIRS: { result: string; before: ReactNode; after: ReactNode }[] = [
     before: (
       <Win title="ORDERS.EXE  v2.3  (c) 2004" dark>
         <div className="p-5 font-mono text-[12px] leading-6 text-[#33ff66]">
-          <p>ORDER ENTRY SYSTEM — SCREEN 04 OF 19</p>
+          <p>ORDER ENTRY SYSTEM · SCREEN 04 OF 19</p>
           <p className="text-[#33ff66]/60">────────────────────────────────────────────</p>
           {["00412  ACME LTD      PENDING   12,480.00", "00413  NORTHWIND     PENDING    3,150.00", "00414  GLOBEX CORP   ?ERR 0x1F  ********", "00415  INITECH       PENDING    8,904.50", "00416  UMBRELLA CO   PENDING   21,000.00"].map((r) => (
             <p key={r}>{r}</p>
@@ -299,7 +299,7 @@ const PAIRS: { result: string; before: ReactNode; after: ReactNode }[] = [
   },
   /* 03 Workflow automation */
   {
-    result: "Inbox chaos → processes that run themselves.",
+    result: "Inbox chaos → processes that mostly run on their own.",
     before: (
       <Win title="Inbox (1,284 unread)">
         <div className="absolute inset-0 bg-white">

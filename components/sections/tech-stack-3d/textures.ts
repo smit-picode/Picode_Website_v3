@@ -100,7 +100,7 @@ export function websiteTexture(dark = false, scale = 1) {
   text(ctx, "New · v2.0", 84, 216, 18, "#0d9488", 600);
   text(ctx, "Work smarter", 64, 320, 72, "#0f172a", 700);
   text(ctx, "with your data", 64, 405, 72, "#0f172a", 700);
-  text(ctx, "Dashboards, automation and insights —", 64, 470, 24, "#64748b");
+  text(ctx, "Dashboards, automation and insights.", 64, 470, 24, "#64748b");
   text(ctx, "in one beautifully simple app.", 64, 504, 24, "#64748b");
   rr(ctx, 64, 550, 230, 64, 14, grad(ctx, 64, 0, 294, 0));
   text(ctx, "Start free trial", 92, 591, 22, "#fff", 600);
@@ -229,7 +229,7 @@ export function chatTextures(dark = false, scale = 1) {
       });
     }
     if (step >= 2)
-      y = bubble(["Found it — two database", "queries run on every", "page load. Here's a fix:"], y, false);
+      y = bubble(["Found it: two database", "queries run on every", "page load. Here's a fix:"], y, false);
     if (step >= 3) {
       rr(ctx, 30, y, 520, 160, 22, "#0f172a");
       text(ctx, "const data = await cache", 54, y + 46, 24, "#7dd3fc", 500, MONO);

@@ -37,7 +37,7 @@ export function Logo({
   if (!href) return img;
 
   return (
-    <Link href={href} aria-label="Picode — home" className="inline-flex shrink-0 items-center rounded-md">
+    <Link href={href} aria-label="Picode, home" className="inline-flex shrink-0 items-center rounded-md">
       {img}
     </Link>
   );

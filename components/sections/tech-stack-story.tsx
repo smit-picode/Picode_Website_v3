@@ -117,7 +117,18 @@ function Story({ scenes, heading }: { scenes: TechCategory[]; heading: HeadingTe
   // tab clicks and autoplay glide between layers with the long transition above.
   const wheel = useWheelSteps(auto, [stageRef], { hintKey: "tech", scrub: 0.88 / (5 * 650) });
   const [active, setActive] = useState(0);
-  const near = useInView(trackRef, { once: true, margin: "600px" });
+  // Start well before the section scrolls into view so the scene is already drawn on arrival.
+  const near = useInView(trackRef, { once: true, margin: "1800px" });
+  // Download the three.js chunk in the background as soon as the page is idle.
+  useEffect(() => {
+    const load = () => void import("@/components/sections/tech-stack-3d/scene");
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(load, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = window.setTimeout(load, 1200);
+    return () => window.clearTimeout(t);
+  }, []);
   const visible = useInView(trackRef, { margin: "100px" });
   const { resolvedTheme } = useTheme();
   const track = useRef<TrackStore>({ scene: 0, points: [] });

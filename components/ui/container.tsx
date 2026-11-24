@@ -1,9 +1,9 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-/** max-w-7xl container with the responsive gutters from the layout spec. */
+/** Page container: full width up to 1720px, with the responsive gutters from the layout spec. */
 export function Container({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8", className)} {...props} />;
+  return <div className={cn("mx-auto w-full max-w-[1720px] px-4 sm:px-6 lg:px-10 2xl:px-12", className)} {...props} />;
 }
 
 /**

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 
 /**
  * PostgreSQL connection (DATABASE_URL). Holds all site data: content, settings, offices,
@@ -8,7 +8,21 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
  *
  * The pool is cached on globalThis so dev hot-reloads don't open new connections.
  */
-const globalForDb = globalThis as unknown as { pgPool?: Pool };
+const globalForDb = globalThis as unknown as { pgPool?: Pool; readCache?: Map<string, { at: number; value: unknown }> };
+
+/**
+ * Short-lived cache for the public content reads (page text, offices, case studies), so each
+ * page navigation doesn't repeat the same round trips to the database. Any write through this
+ * module clears it straight away, so admin edits show up immediately; other server instances
+ * catch up within CACHE_TTL_MS. Kept on globalThis so every bundle shares one cache.
+ */
+const CACHE_TTL_MS = 30_000;
+const CACHEABLE = /^\s*SELECT[\s\S]*FROM\s+(site_content|offices|case_studies)/i;
+const readCache = () => (globalForDb.readCache ??= new Map());
+/** A plain copy of a query result: its rows (deep-copied) and metadata, without pg internals. */
+function withRows<T extends QueryResultRow>(r: QueryResult<T>): QueryResult<T> {
+  return { command: r.command, rowCount: r.rowCount, oid: r.oid, fields: r.fields, rows: structuredClone(r.rows) };
+}
 
 export class DatabaseNotConfiguredError extends Error {
   constructor() {
@@ -38,7 +52,19 @@ function pool() {
 
 export async function query<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []) {
   await ensureSchema();
-  return pool().query<T>(text, params);
+  if (!CACHEABLE.test(text)) {
+    const result = await pool().query<T>(text, params);
+    if (!/^\s*SELECT/i.test(text)) readCache().clear();
+    return result;
+  }
+  const key = text + " " + JSON.stringify(params);
+  const hit = readCache().get(key);
+  // Copy the rows on the way out: callers may mutate them.
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return withRows(hit.value as QueryResult<T>);
+  const result = await pool().query<T>(text, params);
+  // Only plain data is cached: a pg result also carries row-parser functions, which can't be cloned.
+  readCache().set(key, { at: Date.now(), value: withRows(result) });
+  return result;
 }
 
 export async function transaction<T>(fn: (client: PoolClient) => Promise<T>) {
@@ -48,6 +74,7 @@ export async function transaction<T>(fn: (client: PoolClient) => Promise<T>) {
     await client.query("BEGIN");
     const result = await fn(client);
     await client.query("COMMIT");
+    readCache().clear();
     return result;
   } catch (error) {
     await client.query("ROLLBACK");
@@ -176,6 +203,14 @@ CREATE TABLE IF NOT EXISTS application_resumes (
   size_bytes     INTEGER NOT NULL,
   data           BYTEA NOT NULL
 );
+
+-- LinkedIn posts and carousels (Admin → Social posts). Each row is a validated JSON document.
+CREATE TABLE IF NOT EXISTS social_posts (
+  id         TEXT PRIMARY KEY,
+  data       JSONB NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 let ready: Promise<void> | null = null;
@@ -191,6 +226,13 @@ function ensureSchema() {
     await seedPageContent(pool());
     const { seedBlogIfEmpty } = await import("@/lib/server/blog");
     await seedBlogIfEmpty(pool());
+    const { enableFestivalPopups, renameSocialDomain, seedFestivalExamples, seedFestivalExamples2, seedSingleExamples, seedSocialIfEmpty } = await import("@/lib/server/social");
+    await seedSocialIfEmpty(pool());
+    await renameSocialDomain(pool());
+    await seedSingleExamples(pool());
+    await seedFestivalExamples(pool());
+    await seedFestivalExamples2(pool());
+    await enableFestivalPopups(pool());
   })().catch((error) => {
     ready = null; // retry on the next request
     throw error;

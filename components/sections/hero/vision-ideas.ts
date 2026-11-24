@@ -31,7 +31,7 @@ export const visionIdeas: VisionIdea[] = [
     title: "Support Copilot",
     kind: "chat",
     client: { name: "Priya", role: "Head of Support" },
-    problem: "Our team gets 2,000 tickets a week — most are the same few questions.",
+    problem: "Our team gets 2,000 tickets a week, and most are the same few questions.",
     reply: "Understood. We'll build an AI assistant that answers those instantly and hands tricky cases to your team.",
     deliverable: "AI support assistant for your website",
     plan: ["Trained on your help-center content", "Smooth hand-off to your agents", "Multilingual, available 24/7"],
@@ -44,7 +44,7 @@ export const visionIdeas: VisionIdea[] = [
     kind: "mobile",
     client: { name: "Arjun", role: "Founder" },
     problem: "Our customers want to track spending and pay from their phones.",
-    reply: "Makes sense. One cross-platform app with secure sign-in and live spending insights — iOS and Android together.",
+    reply: "Makes sense. One cross-platform app with secure sign-in and live spending insights, on iOS and Android together.",
     deliverable: "iOS + Android app",
     plan: ["One codebase, both app stores", "Bank-grade login & KYC", "Real-time spending insights"],
     result: "Live on App Store & Play Store",
@@ -84,22 +84,22 @@ const KEYWORDS: Record<PreviewKind, string[]> = {
 
 const REPLIES: Record<PreviewKind, { reply: string; deliverable: string; result: string }> = {
   chat: {
-    reply: "Got it. An AI assistant could take most of that load off your team — here's what we'd build.",
+    reply: "Got it. An AI assistant could take most of that load off your team. Here's what we'd build.",
     deliverable: "AI assistant for your business",
     result: "Faster answers, happier customers",
   },
   mobile: {
-    reply: "Got it. A focused app would solve that for your customers — here's what we'd build.",
+    reply: "Got it. A focused app would solve that for your customers. Here's what we'd build.",
     deliverable: "Web + mobile app",
     result: "Live on web, iOS & Android",
   },
   dashboard: {
-    reply: "Got it. Bringing that data into one live view would fix it — here's what we'd build.",
+    reply: "Got it. Bringing that data into one live view would fix it. Here's what we'd build.",
     deliverable: "Live analytics web app",
     result: "Clear numbers, in real time",
   },
   automation: {
-    reply: "Got it. That's a great fit for automation — here's what we'd build.",
+    reply: "Got it. That's a great fit for automation. Here's what we'd build.",
     deliverable: "Automated workflow",
     result: "Hours of manual work → minutes",
   },

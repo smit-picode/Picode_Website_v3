@@ -121,7 +121,7 @@ export function OfficesManager({ offices }: { offices: Office[] }) {
 
       {offices.length === 0 && (
         <p className="rounded-2xl border border-dashed border-gray-200 p-10 text-center text-sm text-gray-500">
-          No offices yet — add your first one.
+          No offices yet. Add your first one.
         </p>
       )}
     </div>

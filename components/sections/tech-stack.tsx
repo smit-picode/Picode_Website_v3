@@ -6,7 +6,7 @@ import type { HomeContent } from "@/lib/content/page-content";
 type SimpleIcon = { title: string; hex: string; path: string };
 
 /**
- * Tech stack. The layers and tools come from the database (Admin → Pages → Home);
+ * Tech stack. The layers and tools come from the database (Admin → Home);
  * logo data is resolved here on the server so only the handful of SVG paths we use are
  * sent to the browser (simple-icons itself is several MB).
  */

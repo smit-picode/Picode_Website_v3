@@ -1034,7 +1034,7 @@ function ChatHolograms({ progress, reg }: { progress: MotionValue<number>; reg: 
     () => [
       { ...hologramTexture(["Why does our app", "feel slow?"], true), at: 0.36, pos: v3(0.6, 1.85, 1.1), w: 0.58 },
       {
-        ...hologramTexture(["Found 2 slow queries on", "every page load — fixed."], false, false, dark),
+        ...hologramTexture(["Found 2 slow queries on", "every page load. Fixed."], false, false, dark),
         at: 0.41,
         pos: v3(-0.68, 1.62, 1.12),
         w: 0.68,

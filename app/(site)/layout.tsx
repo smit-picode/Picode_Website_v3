@@ -1,4 +1,5 @@
 import { JarvisLauncher } from "@/components/jarvis/jarvis-launcher";
+import { FestivalPopup } from "@/components/site/festival-popup";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { ScrollProgress } from "@/components/motion/scroll-progress";
@@ -6,7 +7,7 @@ import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { getPageContent } from "@/lib/server/page-content";
 import { getPublicSettings, getWhatsAppNumber } from "@/lib/server/store";
 
-// Page content lives in the database (Admin → Pages). Admin saves refresh pages immediately;
+// Page content lives in the database (each page has its own entry in the admin sidebar). Admin saves refresh pages immediately;
 // this also picks up changes made any other way within a minute.
 export const revalidate = 60;
 
@@ -31,6 +32,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </main>
       <Footer />
       <JarvisLauncher whatsapp={whatsapp} responseTime={settings.responseTime} />
+      <FestivalPopup />
     </>
   );
 }

@@ -153,7 +153,7 @@ function Pinned({ studies: published, heading }: { studies: CaseStudy[]; heading
           }}
           onFocus={auto.hoverProps.onFocus}
           onBlur={auto.hoverProps.onBlur}
-          className="relative mx-auto mt-6 w-[calc(100%-2.5rem)] min-h-0 max-w-[1500px] flex-1 overflow-hidden shadow-[0_40px_100px_-40px_rgba(15,23,42,0.5)] xl:w-[calc(100%-4rem)]"
+          className="relative mx-auto mt-6 w-[calc(100%-2.5rem)] min-h-0 max-w-[1624px] flex-1 overflow-hidden shadow-[0_40px_100px_-40px_rgba(15,23,42,0.5)] xl:w-[calc(100%-4rem)]"
           style={{ scale: enterScale, borderRadius: enterRadius }}
         >
           {studies.map((s, i) => (

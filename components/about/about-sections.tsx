@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MessagesSquare } from "lucide-react";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
 import { Accent } from "@/components/ui/accent";
 import { ButtonLink } from "@/components/ui/button";
@@ -9,7 +8,7 @@ import { iconByName } from "@/lib/content/icon-registry";
 import type { AboutContent } from "@/lib/content/page-content";
 import { cn } from "@/lib/utils";
 
-/** "Why Picode": heading on the left, reasons on the right (copy from Admin → Pages → About). */
+/** "Why Picode": heading on the left, reasons on the right (copy from Admin → About). */
 export function WhyPicodeSection({ content }: { content: AboutContent["why"] }) {
   return (
     <section className="relative py-24 lg:py-32">
@@ -39,33 +38,39 @@ export function WhyPicodeSection({ content }: { content: AboutContent["why"] }) 
   );
 }
 
-/** Dark closing banner with one or two buttons. */
+/**
+ * Closing panel: a light, split layout (question left, text and buttons right), so it doesn't
+ * look like the dark, centred closing banners on the Home and Services pages.
+ */
 export function CtaBand({ content }: { content: AboutContent["cta"] }) {
   return (
     <section className="relative py-20 lg:py-28">
       <Container>
         <Reveal>
-          <div className="noise relative isolate overflow-hidden rounded-[2.5rem] bg-[#050A14] px-6 py-16 text-center sm:px-16 lg:py-24">
-            <div aria-hidden className="absolute inset-0 -z-10">
-              <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(56_189_248/0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgb(56_189_248/0.08)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
-              <div className="absolute left-1/2 top-1/2 size-[40rem] -translate-x-1/2 -translate-y-1/2 animate-aurora rounded-full bg-glow-brand opacity-30" />
-            </div>
-            <h2 className="mx-auto max-w-3xl font-display text-[clamp(2rem,1.2rem+3vw,3.75rem)] font-semibold leading-tight tracking-tight text-white">
+          <div className="relative isolate overflow-hidden rounded-[2rem] border border-gray-200/80 bg-surface p-8 shadow-soft sm:p-12 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 lg:p-16">
+            <div aria-hidden className="absolute -right-32 -top-32 -z-10 size-96 rounded-full bg-glow-primary opacity-[0.18]" />
+            <div aria-hidden className="absolute -bottom-40 -left-24 -z-10 size-80 rounded-full bg-glow-secondary opacity-[0.12]" />
+            <span aria-hidden className="inline-flex size-12 items-center justify-center rounded-2xl bg-gradient-primary-soft text-primary-strong lg:hidden">
+              <MessagesSquare className="size-5" />
+            </span>
+            <h2 className="mt-6 font-display text-[clamp(1.875rem,1.2rem+2.4vw,3rem)] font-semibold leading-tight tracking-tight text-gray-900 lg:col-span-7 lg:mt-0">
               <Accent text={content.title} />
             </h2>
-            <p className="mx-auto mt-6 max-w-xl text-body-md text-[rgb(148_163_184)]">{content.body}</p>
-            <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <ButtonLink href="/contact" size="lg" rightIcon={<ArrowRight className="size-4" aria-hidden />}>
-                {content.primaryLabel}
-              </ButtonLink>
-              {content.secondary && (
-                <Link
-                  href={content.secondary.href}
-                  className="inline-flex h-14 items-center rounded-full border border-white/20 px-8 font-display text-base font-semibold text-white transition-colors hover:bg-white/10"
-                >
-                  {content.secondary.label}
-                </Link>
-              )}
+            <div className="mt-6 lg:col-span-5 lg:mt-0 lg:border-l lg:border-gray-200 lg:pl-12">
+              <span aria-hidden className="hidden size-12 items-center justify-center rounded-2xl bg-gradient-primary-soft text-primary-strong lg:inline-flex">
+                <MessagesSquare className="size-5" />
+              </span>
+              <p className="text-body-md text-gray-500 lg:mt-6">{content.body}</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <ButtonLink href="/contact" size="lg" rightIcon={<ArrowRight className="size-4" aria-hidden />}>
+                  {content.primaryLabel}
+                </ButtonLink>
+                {content.secondary && (
+                  <ButtonLink href={content.secondary.href} size="lg" variant="outline">
+                    {content.secondary.label}
+                  </ButtonLink>
+                )}
+              </div>
             </div>
           </div>
         </Reveal>

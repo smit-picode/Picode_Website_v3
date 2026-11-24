@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { BlogCover } from "@/components/blog/cover";
 import { Markdown, parse } from "@/components/blog/markdown";
 import { ReadingProgress, ShareButtons, TableOfContents } from "@/components/blog/post-chrome";
 import { Reveal } from "@/components/motion/primitives";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { readingMinutes, type BlogPost } from "@/lib/content/blog";
+import type { BlogPost } from "@/lib/content/blog";
 import { formatDate } from "@/lib/format";
 import { getPost, listPosts } from "@/lib/server/blog";
 import { getPreferences } from "@/lib/server/store";
@@ -44,7 +44,6 @@ export default async function BlogPostPage({ params }: Props) {
   if (!post) notFound();
   const [all, prefs] = await Promise.all([listPosts().catch(() => [] as BlogPost[]), getPreferences()]);
   const { headings } = parse(post.body);
-  const minutes = readingMinutes(post.body);
   const url = `${siteConfig.url.replace(/\/$/, "")}/blog/${post.slug}`;
 
   // Older / newer neighbours (list is newest first), and up to 3 related (same topic first).
@@ -84,10 +83,6 @@ export default async function BlogPostPage({ params }: Props) {
                     {post.authorRole && <span>{post.authorRole}</span>}
                     {post.authorRole && <span aria-hidden>·</span>}
                     <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, prefs.dateFormat)}</time>
-                    <span aria-hidden>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="size-3.5" aria-hidden /> {minutes} min read
-                    </span>
                   </span>
                 </span>
               </div>

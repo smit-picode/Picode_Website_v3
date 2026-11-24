@@ -116,7 +116,7 @@ function indexFaqs(faqs: Faq[]): FaqIndex {
 }
 
 /**
- * The assistant's FAQs live in the database (Admin → Pages → Assistant FAQs) and are fetched
+ * The assistant's FAQs live in the database (Admin → Assistant FAQs) and are fetched
  * once per visit, in the background, shortly after the page loads.
  */
 let contentPromise: Promise<AssistantContent> | null = null;

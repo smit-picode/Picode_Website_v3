@@ -19,6 +19,7 @@ const hints: Record<string, string> = {
   "/#work": "Real projects we've shipped for our clients",
   "/about": "Our mission, what we do and what we stand for",
   "/careers": "Open roles and life at Picode",
+  "/blog": "Articles on AI, automation, data and how we build",
   "/contact": "Project brief, offices, emails and addresses",
   "/contact#offices": "Office addresses, phones and directions",
   "/services": "Our four core offerings, industries and engagement models",

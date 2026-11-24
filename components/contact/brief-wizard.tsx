@@ -171,7 +171,7 @@ export function BriefWizard({ responseTime }: { responseTime: string }) {
   function validate(i: number): string | null {
     switch (STEPS[i]!.key) {
       case "types":
-        return a.types.length ? null : "Pick at least one — or “Not sure yet”.";
+        return a.types.length ? null : "Pick at least one, or “Not sure yet”.";
       case "stage":
         return a.stage ? null : "Choose the stage that fits best.";
       case "timeline":
@@ -214,7 +214,9 @@ export function BriefWizard({ responseTime }: { responseTime: string }) {
       name: a.name,
       email: a.email,
       company: a.company,
-      message: a.story.trim().length >= 10 ? a.story : `${a.story.trim() ? `${a.story.trim()} — ` : ""}See the project brief.`,
+      message: a.story.trim().length >= 10 ? a.story : `${a.story.trim() ? `${a.story.trim()}
+
+` : ""}See the project brief.`,
       website: a.website,
       brief: {
         types: a.types,
@@ -242,7 +244,7 @@ export function BriefWizard({ responseTime }: { responseTime: string }) {
       setStatus("sent");
     } catch {
       setStatus("idle");
-      fail("Network error — please check your connection and try again.");
+      fail("Network error. Please check your connection and try again.");
     }
   }
 

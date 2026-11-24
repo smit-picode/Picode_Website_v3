@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { LegalDocumentView } from "@/components/legal/legal-document";
 import { getLegalDocument } from "@/lib/server/legal-content";
 import { getOffices, getPreferences, getPublicSettings } from "@/lib/server/store";
+import { metadataFor } from "@/lib/server/seo";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "How Picode collects, uses and protects your personal data, and the choices you have.",
-  alternates: { canonical: "/privacy" },
-};
+/** Title, description, keywords and sharing text come from Admin → Legal pages → SEO. */
+export function generateMetadata(): Promise<Metadata> {
+  return metadataFor("privacy");
+}
 
 // Text is managed in /admin → Legal pages.
 export const dynamic = "force-dynamic";

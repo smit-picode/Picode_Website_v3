@@ -66,8 +66,8 @@ export function PageUnderDevelopment({ title }: PageUnderDevelopmentProps) {
 
           <StaggerItem>
             <p className="mt-6 max-w-lg text-body-md text-gray-500">
-              We&apos;re engineering something great here. This page is under active development —
-              check back shortly, or head home to explore what we do.
+              We&apos;re engineering something great here. This page is under active development.
+              Check back shortly, or head home to explore what we do.
             </p>
           </StaggerItem>
 

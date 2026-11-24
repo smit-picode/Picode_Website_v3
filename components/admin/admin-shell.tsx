@@ -7,20 +7,26 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Briefcase,
   Building2,
+  Contact,
   CornerDownLeft,
   ExternalLink,
   FileText,
   FolderKanban,
+  HelpCircle,
+  Home,
   Inbox,
+  Info,
   Layers,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
+  Navigation,
   Newspaper,
   PenSquare,
   Scale,
   Search,
+  Share2,
   SlidersHorizontal,
   UserRoundSearch,
   X,
@@ -29,7 +35,7 @@ import {
 import { logoutAction } from "@/app/admin/actions";
 import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { PAGE_KEYS, PAGE_LABELS } from "@/lib/content/page-content";
+import { PAGE_ADMIN_HREF, PAGE_KEYS, PAGE_LABELS } from "@/lib/content/page-content";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
@@ -49,19 +55,27 @@ const GROUPS: { title: string | null; items: NavItem[] }[] = [
   {
     title: "Website",
     items: [
-      { id: "pages", label: "Pages", icon: FileText, hint: "Text on every page, navigation, assistant" },
-      { id: "services", label: "Services", icon: Layers, hint: "Services, industries, engagement models, FAQs" },
+      { id: "home", label: "Home", icon: Home, hint: "Hero, offerings, AI lifecycle, tech stack" },
+      { id: "about", label: "About", icon: Info, hint: "Mission, values, why Picode" },
+      { id: "services", label: "Services", icon: Layers, hint: "Services, industries, engagement models, FAQs, page text" },
       { id: "case-studies", label: "Case studies", icon: FolderKanban, hint: "Projects shown on the homepage" },
-      { id: "blog", label: "Blog", icon: Newspaper, hint: "Articles" },
+      { id: "blog", label: "Blog", icon: Newspaper, hint: "Articles and the blog page header" },
+      { id: "careers", label: "Careers", icon: Briefcase, hint: "Job posts and the careers page text" },
+      { id: "contact", label: "Contact", icon: Contact, hint: "Project brief and offices headings" },
       { id: "legal", label: "Legal pages", icon: Scale, hint: "Privacy policy and terms of service" },
     ],
   },
   {
-    title: "Careers & company",
+    title: "Site-wide",
     items: [
-      { id: "jobs", label: "Jobs", icon: Briefcase, hint: "Open roles on the careers page" },
+      { id: "navigation", label: "Navigation & footer", icon: Navigation, hint: "Header links and footer" },
+      { id: "assistant", label: "Assistant FAQs", icon: HelpCircle, hint: "What the site assistant answers" },
       { id: "offices", label: "Offices", icon: Building2, hint: "Addresses, phones and the globe" },
     ],
+  },
+  {
+    title: "Marketing",
+    items: [{ id: "social", label: "Social posts", icon: Share2, hint: "LinkedIn post & carousel templates" }],
   },
   {
     title: "Settings",
@@ -72,6 +86,16 @@ const GROUPS: { title: string | null; items: NavItem[] }[] = [
   },
 ];
 const ALL = GROUPS.flatMap((g) => g.items);
+/** Admin sections with an SEO tab (label, tab id). */
+const SEO_ADMIN: [string, string][] = [
+  ["Home", "home"],
+  ["About", "about"],
+  ["Services", "services"],
+  ["Blog", "blog"],
+  ["Careers", "careers"],
+  ["Contact", "contact"],
+  ["Legal pages", "legal"],
+];
 const hrefFor = (id: string) => (id === "overview" ? "/admin" : `/admin?tab=${id}`);
 
 type Counts = { inquiries: number; applications: number };
@@ -80,6 +104,7 @@ type Counts = { inquiries: number; applications: number };
 function useCurrent() {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
+  if (tab === "jobs") return "careers";
   if (tab) return tab;
   if (pathname.startsWith("/admin/blog")) return "blog";
   return "overview";
@@ -112,7 +137,7 @@ export function AdminShell({ user, counts, children }: { user: string; counts: C
   useEffect(() => setDrawer(false), [pathname]);
 
   return (
-    <div className="min-h-screen bg-surface-muted lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="admin-ui min-h-screen bg-surface-muted lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       {/* Sidebar (desktop) */}
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-gray-200/70 bg-background/70 backdrop-blur-xl lg:flex">
         <Sidebar user={user} counts={counts} onSearch={() => setPalette(true)} />
@@ -182,7 +207,7 @@ export function AdminShell({ user, counts, children }: { user: string; counts: C
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+        <main className="w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
       </div>
 
       <Suspense>
@@ -318,12 +343,21 @@ function CommandPalette({ open, onClose, counts }: { open: boolean; onClose: () 
       })),
       ...PAGE_KEYS.map((k) => ({
         id: `page-${k}`,
-        label: `Edit ${PAGE_LABELS[k].title}`,
+        label: `Edit ${PAGE_LABELS[k].title} content`,
         hint: PAGE_LABELS[k].description,
         group: "Page content",
         icon: FileText,
-        href: `/admin?tab=pages&page=${k}`,
-        keywords: "page text copy content",
+        href: PAGE_ADMIN_HREF[k],
+        keywords: "page text copy content headings",
+      })),
+      ...SEO_ADMIN.map(([label, tab]) => ({
+        id: `seo-${tab}`,
+        label: `${label} SEO`,
+        hint: "Search title, meta description, keywords and sharing",
+        group: "SEO",
+        icon: Search,
+        href: `/admin?tab=${tab}&view=seo`,
+        keywords: "seo google meta description keywords title search ranking",
       })),
       { id: "new-article", label: "Write a new article", hint: "Opens the blog editor", group: "Actions", icon: PenSquare, href: "/admin/blog/new", keywords: "blog post create" },
       { id: "backup", label: "Back up or restore data", hint: "Export or import everything as JSON", group: "Actions", icon: SlidersHorizontal, href: "/admin?tab=preferences", keywords: "export import json backup" },

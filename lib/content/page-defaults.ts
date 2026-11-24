@@ -1,8 +1,7 @@
 import { FAQ_TOPICS, FAQS, GREETING_REPLIES } from "@/lib/content/assistant-faq";
-import { companyValues, differentiators, perks } from "@/lib/content/company";
+import { differentiators, perks } from "@/lib/content/company";
 import { defaultHomeContent } from "@/lib/content/home-defaults";
 import { iconName } from "@/lib/content/icon-registry";
-import { offerings } from "@/lib/content/offerings";
 import {
   DEFAULT_ASSISTANT_WELCOME,
   type AboutContent,
@@ -24,33 +23,49 @@ import { footerNav, mainNav } from "@/lib/site";
 const about: AboutContent = {
   hero: {
     eyebrow: "About Picode",
-    title: "We engineer the *intelligent core* of modern businesses",
+    title: "We build the *smart software* behind growing businesses",
     description:
       "Picode is a software engineering company specialising in intelligent, data-driven web and mobile applications. We help organisations modernise what they have, build what they need and automate what slows them down.",
   },
   mission: {
     label: "Our mission",
-    text: "To make intelligent software practical for every business: engineered around real problems, delivered with craft, and measured by the value it creates.",
+    text: "To make intelligent software practical for any business. We start from real problems, build with care and judge our work by the value it creates.",
     highlights: ["intelligent", "software", "value"],
   },
+  // "Who we help": the people we work with and the problem each brings, so it doesn't repeat
+  // the service names and descriptions shown on Home and Services.
   offerings: {
-    eyebrow: "What we do",
-    title: "Four offerings, *one focus: outcomes*",
-    items: offerings.map((o) => ({ icon: iconName(o.icon), title: o.shortTitle, tagline: o.tagline })),
+    eyebrow: "Who we help",
+    title: "The problems we're *best at solving*",
+    items: [
+      { icon: "Server", title: "IT & technology leaders", tagline: "For companies whose core systems are too important to switch off and too dated to leave alone." },
+      { icon: "Rocket", title: "Founders & product teams", tagline: "For businesses launching a new product, or replacing one their customers have outgrown." },
+      { icon: "Users", title: "Operations & back-office teams", tagline: "For teams losing hours every week to copy-paste, chasing approvals and manual checks." },
+      { icon: "BarChart3", title: "Leadership & finance teams", tagline: "For leaders who need reliable numbers in one place before they make the next decision." },
+    ],
   },
-  values: { eyebrow: "Our values", title: "What we *stand for*", items: companyValues.map((v) => ({ ...v })) },
+  values: {
+    eyebrow: "Our values",
+    title: "What we *stand for*",
+    items: [
+      { title: "Keep our word", body: "Clear commitments on scope, cost and timelines, and we stick to them. If anything changes, you hear it from us first." },
+      { title: "Simple over clever", body: "We pick the plainest solution that does the job, so your software stays easy to run, change and hand over." },
+      { title: "Built to last", body: "We write software as if we'll look after it for years: clean code, proper documentation and no lock-in." },
+      { title: "People first", body: "Every screen is designed for the person using it on a busy day, not for a demo." },
+    ],
+  },
   why: {
     eyebrow: "Why Picode",
-    title: "Engineering partners, *not just developers*",
+    title: "A team that *owns the outcome*",
     description:
-      "We combine business understanding, AI-native engineering and reusable accelerators to deliver software that pays for itself.",
+      "We take the time to understand your business, use AI throughout our engineering and reuse proven building blocks, so the software earns back what you spend on it.",
     items: differentiators.map((d) => ({ icon: iconName(d.icon), title: d.title, body: d.body })),
   },
   officesLabel: "Where we are",
   cta: {
-    title: "Have a business problem worth solving?",
-    body: "Tell us where it hurts. We'll come back within 24 hours with ideas, an approach and next steps.",
-    primaryLabel: "Start a conversation",
+    title: "Want to meet the people behind the work?",
+    body: "Have a short call with the team. We'll listen to what you're planning, share how we'd approach it and tell you honestly if we're not the right fit.",
+    primaryLabel: "Talk to the team",
     secondary: { label: "See our services", href: "/services" },
   },
 };
@@ -58,9 +73,9 @@ const about: AboutContent = {
 const careers: CareersContent = {
   hero: {
     eyebrow: "Careers",
-    title: "Build what's *next* with us",
+    title: "Come build *real products* with us",
     description:
-      "Join a team of engineers, designers and AI builders shipping intelligent applications for real businesses. Modern stacks, meaningful problems and room to grow.",
+      "Join a team of engineers, designers and AI builders who ship software for real businesses. You'll work with modern tools on problems that matter, with plenty of room to grow.",
   },
   openings: { eyebrow: "Open roles", title: "Current *openings*" },
   talentPool: {
@@ -70,13 +85,22 @@ const careers: CareersContent = {
     body: "We review our talent pool every time a new role opens. Tell us about your skills and where you're based, and we'll reach out when there's a fit.",
   },
   perks: { label: "Life at Picode", title: "Why you'll love it here", items: [...perks] },
-  values: { label: "How we work", items: companyValues.map((v) => ({ ...v })) },
+  // Day-to-day team habits; the company values themselves live on the About page.
+  values: {
+    label: "How we work",
+    items: [
+      { title: "Small, senior teams", body: "You'll work in a small team with direct access to clients, designers and decision makers, without layers of hand-offs." },
+      { title: "Ship every week", body: "We show working software every week, so what you build reaches real users quickly and feedback comes fast." },
+      { title: "Own your work", body: "You'll take features from idea to production and see their impact yourself, with help close by whenever you need it." },
+      { title: "Honest feedback", body: "Clear expectations, regular one-to-ones and feedback that helps you grow, given kindly and often." },
+    ],
+  },
 };
 
 const site: SiteContent = {
   nav: mainNav.map((n) => ({ ...n })),
   footer: {
-    description: "An AI-native software engineering company. We design, build and scale digital products that accelerate your growth.",
+    description: "An AI-native software engineering company. We design, build and run digital products that help businesses grow.",
     groups: footerNav.map((g) => ({ title: g.title, items: g.items.map((i) => ({ ...i })) })),
   },
 };
@@ -92,19 +116,19 @@ const servicesPage: ServicesPageContent = {
   },
   chapters: {
     eyebrow: "What we do",
-    title: "Core services, *built around outcomes.*",
+    title: "Four services, *each built around results.*",
     description:
       "Each service can stand alone, but they work best together: modernize the core, build the experience, automate the work and measure what matters.",
   },
   industries: {
     eyebrow: "Industries",
-    title: "Deep in your industry, *fluent in its rules.*",
+    title: "We know your industry *and its rules.*",
     description:
       "Every sector has its own regulations, users and edge cases. We bring patterns that already work, and adapt them to how your business really runs.",
   },
   engagements: {
     eyebrow: "Ways to work together",
-    title: "Start small, *scale with confidence.*",
+    title: "Start small, *grow when you're ready.*",
     description: "Pick the model that fits where you are today. Most clients start with a discovery sprint.",
   },
   faq: { eyebrow: "FAQ", title: "Questions we hear often", description: "Something else on your mind? We reply within one business day.", buttonLabel: "Ask us anything" },
@@ -121,12 +145,12 @@ const contact: ContactContent = {
   brief: {
     eyebrow: "Contact us",
     title: "Let's build *together*",
-    description: "Six quick questions, about two minutes. Watch your project take shape as you go, and we'll come back with a plan {reply}.",
+    description: "Answer a few questions about your idea and watch your brief take shape as you go. A Picode lead will personally reply {reply}.",
   },
   offices: {
     eyebrow: "Our offices",
-    title: "Two hubs. *One codebase.*",
-    description: "Engineering from Bengaluru and Dubai, shipping around the clock. Click a hub to get directions.",
+    title: "Two offices, *one team.*",
+    description: "Our engineers work from Bengaluru and Dubai, so there's always someone on it. Click an office to get directions.",
   },
 };
 

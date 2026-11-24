@@ -46,9 +46,9 @@ function threadFor(idea: VisionIdea): Message[] {
     { at: T_PROBLEM, from: "client", type: "text", text: idea.problem },
     { at: T_REPLY, from: "team", type: "text", text: idea.reply },
     { at: T_PROPOSAL, from: "team", type: "proposal" },
-    { at: T_APPROVE, from: "client", type: "text", text: "That's exactly what we need — let's do it!" },
+    { at: T_APPROVE, from: "client", type: "text", text: "That's exactly what we need, let's do it!" },
     { at: T_DESIGN, from: "team", type: "text", text: "First designs are ready for your review 👀" },
-    { at: T_BUILD_MSG, from: "team", type: "text", text: "Approved designs are now in build — AI speeds up our engineering, you get weekly demos." },
+    { at: T_BUILD_MSG, from: "team", type: "text", text: "Approved designs are now in build. AI speeds up our engineering and you get weekly demos." },
   ];
 }
 

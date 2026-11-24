@@ -132,8 +132,8 @@ export const acceleratorStatus: Record<Accelerator["status"], { label: string; c
  * ------------------------------------------------------------------ */
 export const differentiators: { title: string; body: string; icon: LucideIcon }[] = [
   { title: "Business-first engineering", body: "We start from the problem and the outcome, then choose the technology.", icon: Target },
-  { title: "AI-native delivery", body: "AI is built into how we engineer and into what we ship, responsibly.", icon: Sparkles },
-  { title: "Reusable accelerators", body: "Proven building blocks mean faster, lower-risk delivery.", icon: Boxes },
+  { title: "AI-native delivery", body: "We use AI in how we build and in what we build, carefully and with clear limits.", icon: Sparkles },
+  { title: "Reusable accelerators", body: "We reuse building blocks that already work, so projects move faster with less risk.", icon: Boxes },
   { title: "Security by design", body: "Secure architecture, access control and auditability from day one.", icon: ShieldCheck },
   { title: "One accountable team", body: "Strategy, design, engineering and support under one roof.", icon: HeartHandshake },
 ];
@@ -141,7 +141,7 @@ export const differentiators: { title: string; body: string; icon: LucideIcon }[
 export const companyValues: { title: string; body: string }[] = [
   { title: "Outcomes over output", body: "We measure success by the business results our software creates." },
   { title: "Craft & curiosity", body: "We care about the details and keep learning, especially in AI." },
-  { title: "Radical transparency", body: "Honest estimates, visible progress and no surprises." },
+  { title: "Transparency", body: "Honest estimates, progress you can see and problems raised early." },
   { title: "Partnership", body: "We act like part of your team, not a vendor across the table." },
 ];
 

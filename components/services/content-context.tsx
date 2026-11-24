@@ -21,7 +21,7 @@ type Resolved = {
   industries: Industry[];
   engagements: Engagement[];
   faqs: { q: string; a: string }[];
-  /** Headings and buttons (Admin → Pages → Services). */
+  /** Headings and buttons (Admin → Services → Page content). */
   copy: ServicesPageContent;
   /** Which whole sections are switched on (Admin → Services). */
   sections: ServicesContent["sections"];

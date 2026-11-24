@@ -265,7 +265,7 @@ export function WhyPicodeSection() {
             <SectionHeading
               eyebrow="Why Picode"
               title={<>Engineering partners, <span className="text-gradient-ai">not just developers</span></>}
-              description="We combine business understanding, AI-native engineering and reusable accelerators to deliver software that pays for itself."
+              description="We take the time to understand your business, use AI throughout our engineering and reuse proven building blocks, so the software earns back what you spend on it."
             />
             <ButtonLink href="/about" variant="outline" className="mt-8" rightIcon={<ArrowRight className="size-4" aria-hidden />}>
               About Picode

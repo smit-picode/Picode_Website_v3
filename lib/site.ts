@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "Picode",
   tagline: "Your Vision, Our Expertise",
   description:
-    "Picode is an AI-native software engineering company. We build AI-native digital solutions — web, mobile, automation and data products — that enable and accelerate your growth.",
+    "Picode is an AI-native software engineering company. We build AI-native digital solutions (web, mobile, automation and data products) that enable and accelerate your growth.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
 } as const;
 

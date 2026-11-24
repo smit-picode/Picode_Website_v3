@@ -65,7 +65,7 @@ export function LoginShowcase() {
           transition={{ delay: 0.1, duration: 0.7 }}
           className="mt-4 max-w-md text-sm leading-relaxed text-white/60"
         >
-          Review new inquiries, manage offices and keep contact details up to date — securely.
+          Review new inquiries, manage offices and keep contact details up to date, securely.
         </motion.p>
       </div>
 

@@ -3,10 +3,9 @@ import { OFFERING_SCENES, type PageKey } from "@/lib/content/page-content";
 
 /** What each page's admin form looks like. Field keys mirror lib/content/page-content.ts. */
 
-const ACCENT = "Wrap words in *asterisks* to colour them, e.g. From pixels to *servers*";
 const t = (key: string, label: string, extra: Partial<Extract<FieldDef, { kind: "text" }>> = {}): FieldDef => ({ kind: "text", key, label, ...extra });
 const area = (key: string, label: string, rows = 3, hint?: string): FieldDef => ({ kind: "text", key, label, rows, hint });
-const heading = (eyebrowLabel = "Small label above the title"): FieldDef[] => [t("eyebrow", eyebrowLabel), t("title", "Title", { hint: ACCENT })];
+const heading = (eyebrowLabel = "Small label above the title"): FieldDef[] => [t("eyebrow", eyebrowLabel), t("title", "Title", { accent: true })];
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 const titleBody = (titleLabel = "Title", bodyLabel = "Text"): FieldDef[] => [t("title", titleLabel), area("body", bodyLabel)];
@@ -20,8 +19,8 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
         title: "Hero",
         description: "The first screen: headline, intro, buttons and the three short stats.",
         fields: [
-          t("line1", "Headline, line 1", { hint: ACCENT }),
-          t("line2", "Headline, line 2", { hint: ACCENT }),
+          t("line1", "Headline, line 1", { accent: true }),
+          t("line2", "Headline, line 2", { accent: true }),
           area("intro", "Intro", 2),
           t("introEmphasis", "Intro, emphasised ending", { wide: true }),
           { kind: "link", key: "primaryCta", label: "Main button" },
@@ -116,7 +115,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
                 key: "items",
                 label: "Tools",
                 max: 12,
-                itemTitle: (i) => `${str(i.name)} — ${str(i.use)}`,
+                itemTitle: (i) => `${str(i.name)}: ${str(i.use)}`,
                 newItem: () => ({ name: "New tool", icon: "", use: "What we use it for", color: "" }),
                 fields: [
                   t("name", "Name"),
@@ -129,7 +128,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
           },
         ],
       },
-      { key: "caseStudies", title: "Case studies heading", description: "The projects themselves are in Admin → Case studies.", fields: heading() },
+      { key: "caseStudies", title: "Case studies heading", description: "The projects themselves are edited under Case studies in the sidebar.", fields: heading() },
       {
         key: "closing",
         title: "Closing call to action",
@@ -141,7 +140,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
   /* ------------------------------ About ----------------------------- */
   about: {
     sections: [
-      { key: "hero", title: "Page header", fields: [t("eyebrow", "Small label"), t("title", "Title", { hint: ACCENT, wide: true }), area("description", "Description")] },
+      { key: "hero", title: "Page header", fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description")] },
       {
         key: "mission",
         title: "Mission",
@@ -211,7 +210,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "hero",
         title: "Page header",
-        fields: [t("eyebrow", "Small label"), t("title", "Title", { hint: ACCENT, wide: true }), area("description", "Description"), { kind: "link", key: "primaryCta", label: "Main button" }, { kind: "link", key: "secondaryCta", label: "Second button" }],
+        fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description"), { kind: "link", key: "primaryCta", label: "Main button" }, { kind: "link", key: "secondaryCta", label: "Second button" }],
       },
       { key: "chapters", title: "Core services heading", fields: [...heading(), area("description", "Intro", 2)] },
       { key: "industries", title: "Industries heading", fields: [...heading(), area("description", "Intro", 2)] },
@@ -231,9 +230,9 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "brief",
         title: "Project brief heading",
-        fields: [t("eyebrow", "Small label"), t("title", "Title", { hint: ACCENT }), area("description", "Intro", 3, "{reply} becomes the reply time from Contact settings, e.g. “within one business day”")],
+        fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true }), area("description", "Intro", 3, "{reply} becomes the reply time from Contact settings, e.g. “within one business day”")],
       },
-      { key: "offices", title: "Offices heading", description: "The offices themselves are in Admin → Offices.", fields: [...heading(), area("description", "Intro", 2)] },
+      { key: "offices", title: "Offices heading", description: "The offices themselves are edited under Offices in the sidebar.", fields: [...heading(), area("description", "Intro", 2)] },
     ],
   },
 
@@ -256,15 +255,15 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
   /* ----------------------------- Careers ---------------------------- */
   careers: {
     sections: [
-      { key: "hero", title: "Page header", fields: [t("eyebrow", "Small label"), t("title", "Title", { hint: ACCENT, wide: true }), area("description", "Description")] },
-      { key: "openings", title: "Open roles heading", description: "Jobs themselves are in Admin → Jobs.", fields: heading() },
+      { key: "hero", title: "Page header", fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description")] },
+      { key: "openings", title: "Open roles heading", description: "The roles themselves are edited under Careers → Job posts.", fields: heading() },
       {
         key: "talentPool",
         title: "Talent pool",
         fields: [
           t("eyebrow", "Small label"),
-          t("titleWithJobs", "Title when roles are open", { hint: ACCENT, wide: true }),
-          t("titleNoJobs", "Title when there are no roles", { hint: ACCENT, wide: true }),
+          t("titleWithJobs", "Title when roles are open", { accent: true, wide: true }),
+          t("titleNoJobs", "Title when there are no roles", { accent: true, wide: true }),
           area("body", "Text"),
         ],
       },

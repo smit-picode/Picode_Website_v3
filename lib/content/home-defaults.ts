@@ -8,8 +8,8 @@ export const defaultHomeContent: HomeContent = {
   hero: {
     line1: "Your *Vision*,",
     line2: "Our *Expertise*",
-    intro: "We build AI-native digital solutions to enable and accelerate your growth.",
-    introEmphasis: "Tell us the problem — we'll design and build the solution →",
+    intro: "We build AI-native web, mobile and data products that help your business grow faster.",
+    introEmphasis: "Tell us the problem and we'll design and build the solution.",
     primaryCta: { label: "Start your project", href: "/contact" },
     secondaryCta: { label: "Explore services", href: "/#offerings" },
     stats: [
@@ -27,7 +27,7 @@ export const defaultHomeContent: HomeContent = {
     will: "Think for themselves",
     title: "Agentic Modernization",
     description:
-      "Give the systems you already have an AI upgrade. We add intelligent agents that take over decisions and busywork — no risky rewrite, no downtime.",
+      "Keep the systems you rely on and make them smarter. We add AI agents that handle routine decisions and busywork, without a risky rewrite or any downtime.",
     points: ["Modernize legacy software", "AI agents & copilots", "Step-by-step, zero downtime"],
     scene: "modernize",
   },
@@ -54,25 +54,25 @@ export const defaultHomeContent: HomeContent = {
     will: "See what's coming",
     title: "Data-Driven Apps",
     description:
-      "Turn scattered data into clear answers — live dashboards, reports that build themselves and forecasts that help you plan ahead.",
+      "Bring scattered data into one place and get clear answers: live dashboards, automatic reports and forecasts that help you plan ahead.",
     points: ["Live dashboards", "Smart forecasting", "One source of truth"],
     scene: "data",
   },
   {
     icon: "PenTool",
-    will: "Delight every user",
+    will: "Feel easy to use",
     title: "Product Strategy & Design",
     description:
-      "Start with the right product. We work alongside you to understand your users, shape the idea and design interfaces people love to use.",
+      "Start with the right product. We work alongside you to understand your users, shape the idea and design screens people find easy to use.",
     points: ["Discovery workshops", "UX research & testing", "Clickable prototypes"],
     scene: "design",
   },
   {
     icon: "Cloud",
-    will: "Scale effortlessly",
+    will: "Grow without limits",
     title: "Cloud & DevOps",
     description:
-      "Infrastructure that just works. Secure, cost-efficient cloud setups with automated releases, so you can grow without worrying about downtime.",
+      "Cloud you don't have to babysit. Secure, cost-efficient setups with automated releases, so you can grow without worrying about downtime.",
     points: ["AWS · Google Cloud · Azure", "Automated releases", "24/7 monitoring"],
     scene: "cloud",
   },],
@@ -81,7 +81,7 @@ export const defaultHomeContent: HomeContent = {
     eyebrow: "We are AI native",
     title: "An *AI-Driven* Development Lifecycle",
     intro: "Follow a project from first conversation to launch. Our people lead every step, and an AI copilot works beside them the whole way.",
-    introCompact: "AI isn't a feature we bolt on. It's how we work. Every phase is augmented by intelligent tooling, and every launch feeds the next cycle.",
+    introCompact: "We don't bolt AI on at the end. We use it every day, in every phase, and what we learn from each launch goes into the next one.",
     ctaLabel: "Start your project",
     phases: [
   {
@@ -129,7 +129,7 @@ export const defaultHomeContent: HomeContent = {
   {
     icon: "ShieldCheck",
     title: "Test",
-    text: "Automated tests, code review and security scans run on every change, so quality never slips.",
+    text: "Automated tests, code review and security scans run on every change, so problems are caught early.",
     ai: ["Generating test cases", "Scanning for vulnerabilities", "Running the release checklist"],
     outcome: "Secure, reliable release",
     lanes: [1, 2, 3],
@@ -148,7 +148,7 @@ export const defaultHomeContent: HomeContent = {
     outcome: "Live & always improving",
     lanes: [2, 2, 3],
     story: {
-      headline: "Launch day is where it starts, not ends.",
+      headline: "Launch day is the start, not the finish line.",
       you: "Your users get the product.",
       team: "We ship, monitor and keep improving.",
       copilot: "Watches performance live and queues what to improve next.",
@@ -164,7 +164,7 @@ export const defaultHomeContent: HomeContent = {
     layer: "Experience",
     label: "Frontend",
     icon: "layout",
-    blurb: "Pixel-perfect, accessible interfaces that load fast and feel effortless.",
+    blurb: "Accessible interfaces that load fast and are easy to use.",
     items: [
       { name: "React", icon: "siReact", use: "Component architecture", color: "" },
       { name: "Next.js", icon: "siNextdotjs", use: "SSR, SEO & edge", color: "" },
@@ -180,7 +180,7 @@ export const defaultHomeContent: HomeContent = {
     layer: "Experience",
     label: "Mobile",
     icon: "smartphone",
-    blurb: "Native-quality iOS and Android apps from a single, maintainable codebase.",
+    blurb: "iOS and Android apps that feel native, usually built from one shared codebase.",
     items: [
       { name: "Flutter", icon: "siFlutter", use: "Cross-platform UI", color: "" },
       { name: "React Native", icon: "siReact", use: "Shared JS codebase", color: "" },
@@ -196,7 +196,7 @@ export const defaultHomeContent: HomeContent = {
     layer: "Services",
     label: "Backend",
     icon: "server",
-    blurb: "Secure, scalable APIs and services designed for reliability under load.",
+    blurb: "Secure APIs and services that stay fast and reliable when traffic spikes.",
     items: [
       { name: "Node.js", icon: "siNodedotjs", use: "Real-time services", color: "" },
       { name: "Python", icon: "siPython", use: "APIs & data work", color: "" },
@@ -213,7 +213,7 @@ export const defaultHomeContent: HomeContent = {
     layer: "Intelligence",
     label: "AI & ML",
     icon: "brain",
-    blurb: "LLMs, agents and ML models woven into products — responsibly and measurably.",
+    blurb: "LLMs, agents and ML models built into real products, with clear limits and results we can measure.",
     items: [
       { name: "OpenAI", icon: "siOpenai", use: "GPT models & tools", color: "" },
       { name: "Anthropic", icon: "siAnthropic", use: "Claude models", color: "" },
@@ -229,7 +229,7 @@ export const defaultHomeContent: HomeContent = {
     layer: "Infrastructure",
     label: "Cloud & DevOps",
     icon: "cloud",
-    blurb: "Automated, observable infrastructure so teams ship daily with confidence.",
+    blurb: "Automated, well-monitored infrastructure so teams can release every day without stress.",
     items: [
       { name: "AWS", icon: "siAmazonwebservices", use: "Cloud infrastructure", color: "" },
       { name: "Google Cloud", icon: "siGooglecloud", use: "Data & AI platform", color: "" },
@@ -246,7 +246,7 @@ export const defaultHomeContent: HomeContent = {
     layer: "Data",
     label: "Data",
     icon: "database",
-    blurb: "From transactional stores to real-time streams and analytics warehouses.",
+    blurb: "Databases, real-time streams and warehouses for day-to-day data and deeper analysis.",
     items: [
       { name: "PostgreSQL", icon: "siPostgresql", use: "Relational core", color: "" },
       { name: "MongoDB", icon: "siMongodb", use: "Document data", color: "" },

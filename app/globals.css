@@ -315,6 +315,41 @@
     color-scheme: light;
   }
 
+  /* Admin panel: lighter type and softer secondary text than the marketing site.
+     Scoped to .admin-ui (set by AdminShell); .site-preview keeps the real site styling
+     for previews of website content inside the admin. */
+  .admin-ui {
+    --gray-500: 107 117 134; /* descriptions, hints */
+    --gray-600: 82 92 110;
+  }
+  .dark .admin-ui {
+    --gray-500: 140 151 171;
+    --gray-600: 166 177 196;
+  }
+  .admin-ui .font-medium:not(.site-preview *) {
+    font-weight: 400;
+  }
+  .admin-ui .font-semibold:not(.site-preview *) {
+    font-weight: 500;
+  }
+  .admin-ui .font-bold:not(.site-preview *) {
+    font-weight: 600;
+  }
+  .admin-ui :is(.text-h1, .text-h2):not(.site-preview *) {
+    font-weight: 600;
+  }
+  .admin-ui .text-h3:not(.site-preview *) {
+    font-weight: 500;
+  }
+  .site-preview {
+    --gray-500: 78 89 108;
+    --gray-600: 55 65 84;
+  }
+  .dark .site-preview {
+    --gray-500: 166 177 196;
+    --gray-600: 194 203 218;
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
@@ -654,4 +689,39 @@ html.lenis body {
   .blog-prose .ProseMirror-gapcursor:after {
     @apply border-gray-900;
   }
+}
+
+/* Admin page forms: a field briefly glows after it's picked in the live preview. */
+.cf-flash {
+  border-radius: 0.875rem;
+  animation: cf-flash 1.2s ease-out;
+}
+@keyframes cf-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--color-primary) / 0);
+  }
+  20% {
+    box-shadow: 0 0 0 6px rgb(var(--color-primary) / 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--color-primary) / 0);
+  }
+}
+
+/* Admin → Social posts: text edited right on the slide preview. */
+.social-editable {
+  outline: none;
+  border-radius: 6px;
+  transition: box-shadow 0.15s;
+}
+.social-editable:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.social-editable:hover {
+  box-shadow: 0 0 0 3px rgb(var(--color-primary) / 0.35);
+}
+.social-editable:focus {
+  box-shadow: 0 0 0 4px rgb(var(--color-primary) / 0.7);
 }
