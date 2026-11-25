@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Loader2, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function SaveButton({ label = "Save changes" }: { label?: string }) {
@@ -43,5 +43,15 @@ export function SavedToast({ message, stamp }: { message?: string; stamp: unknow
         </motion.p>
       )}
     </AnimatePresence>
+  );
+}
+
+/** A save that failed for a reason the fields can't explain (e.g. the database is busy). */
+export function FormError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="inline-flex items-center gap-1.5 text-sm font-medium text-danger">
+      <AlertCircle className="size-4 shrink-0" aria-hidden /> {message}
+    </p>
   );
 }

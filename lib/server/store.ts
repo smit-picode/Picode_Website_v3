@@ -4,7 +4,7 @@ import { defaultCaseStudies, defaultOffices, defaultSettings } from "@/lib/conte
 import { DEFAULT_PREFERENCES, type Preferences } from "@/lib/format";
 import type { StoredSmtp } from "@/lib/content/mail";
 import { OPTIONAL_SETTINGS, type CaseStudy, type Inquiry, type InquiryStatus, type Office, type SiteSettings, withCaseStudyDefaults } from "@/lib/content/types";
-import { query, transaction } from "@/lib/server/db";
+import { query, skipCacheAfterDbError, transaction } from "@/lib/server/db";
 
 /**
  * Site data in PostgreSQL: offices, contact settings, preferences, SMTP settings,
@@ -22,6 +22,7 @@ async function fallback<T>(label: string, read: () => Promise<T>, otherwise: () 
     return await read();
   } catch (error) {
     console.error(`[store] Could not load ${label}; using defaults.`, error);
+    skipCacheAfterDbError(error);
     return otherwise();
   }
 }
@@ -101,11 +102,15 @@ export async function getPublicSettings(): Promise<SiteSettings> {
   return out;
 }
 
-/** WhatsApp number for buttons: the one set in admin, else the HQ phone — or none if switched off. */
-export async function getWhatsAppNumber(): Promise<string> {
-  const [s, offices] = await Promise.all([getSettings(), getOffices()]);
-  if (!s.show.whatsapp) return "";
-  return s.whatsapp || (offices.find((o) => o.isHeadquarters) ?? offices[0])?.phone || "";
+/**
+ * WhatsApp number for buttons: only the one an admin has set (Contact settings), never a guess.
+ * `null` = WhatsApp is switched off (no button); `""` = switched on but no number added yet
+ * (the button shows, and tells the visitor WhatsApp isn't available).
+ */
+export async function getWhatsAppNumber(): Promise<string | null> {
+  const s = await getSettings();
+  if (!s.show.whatsapp) return null;
+  return (s.whatsapp ?? "").trim();
 }
 
 export async function saveSettings(settings: SiteSettings) {

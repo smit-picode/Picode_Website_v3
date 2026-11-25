@@ -13,7 +13,7 @@ import { ArrowLeft, ArrowUp, Check, Sparkles, X } from "lucide-react";
 import { GREETING, INTENTS, type Faq, type Intent } from "@/lib/content/assistant-faq";
 import type { AssistantContent } from "@/lib/content/page-content";
 import type { ContactResponse } from "@/lib/validations/contact";
-import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { WHATSAPP_UNAVAILABLE, WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { cn, replyWhen } from "@/lib/utils";
 
 export { WhatsAppIcon };
@@ -24,8 +24,8 @@ type Props = {
   messages: JarvisMessage[];
   setMessages: React.Dispatch<React.SetStateAction<JarvisMessage[]>>;
   onClose: () => void;
-  /** Digits (with country code) for wa.me links; empty hides WhatsApp. */
-  whatsapp: string;
+  /** Number (with country code) for wa.me links; "" = none added yet (button explains), null = hidden. */
+  whatsapp: string | null;
   responseTime: string;
 };
 
@@ -193,7 +193,8 @@ export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, 
   const logRef = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
 
-  const waHref = (text: string) => `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+  const waHref = (text: string) => `https://wa.me/${(whatsapp ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+  const [waNote, setWaNote] = useState(false);
 
   const push = useCallback(
     (role: JarvisMessage["role"], content: string) => setMessages((m) => [...m, { id: uid(), role, content, at: Date.now() }]),
@@ -502,7 +503,7 @@ export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, 
 
       {/* Composer */}
       <div className="border-t border-gray-100 bg-surface px-3 pb-3 pt-3">
-        {whatsapp && (
+        {whatsapp ? (
           <a
             href={waHref(lead.question ? `Hi Picode, ${lead.question}` : "Hi Picode, I have a question.")}
             target="_blank"
@@ -511,7 +512,22 @@ export default function JarvisPanel({ messages, setMessages, onClose, whatsapp, 
           >
             <WhatsAppIcon className="size-4" /> Chat with us on WhatsApp
           </a>
-        )}
+        ) : whatsapp === "" ? (
+          <div className="mb-2.5">
+            <button
+              type="button"
+              onClick={() => setWaNote(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/30 bg-[#25D366]/[0.08] py-2 text-xs font-semibold text-[#128C7E] transition-colors hover:bg-[#25D366]/15 dark:text-[#4ade80]"
+            >
+              <WhatsAppIcon className="size-4" /> Chat with us on WhatsApp
+            </button>
+            {waNote && (
+              <p role="status" className="mt-2 text-center text-xs text-gray-500">
+                {WHATSAPP_UNAVAILABLE}
+              </p>
+            )}
+          </div>
+        ) : null}
         <form
           onSubmit={(e) => {
             e.preventDefault();

@@ -1,3 +1,7 @@
+/** Shown when a visitor taps a WhatsApp button but no number has been added in the admin. */
+export const WHATSAPP_UNAVAILABLE =
+  "WhatsApp isn't available right now. Please send us a project brief on the Contact page instead, and we'll reply by email.";
+
 /** WhatsApp glyph (brand mark), inherits the text colour. */
 export function WhatsAppIcon({ className }: { className?: string }) {
   return (

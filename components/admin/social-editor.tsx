@@ -145,10 +145,6 @@ export function SocialEditor({ initial, isNew, onBack }: { initial: SocialPost; 
   /* ---------- Leaving with unsaved changes ---------- */
   useEffect(() => {
     if (!dirty) return;
-    const beforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
     // Sidebar and breadcrumb links navigate on the client, so ask before they do.
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement)?.closest?.("a[href]") as HTMLAnchorElement | null;
@@ -158,10 +154,8 @@ export function SocialEditor({ initial, isNew, onBack }: { initial: SocialPost; 
         e.stopPropagation();
       }
     };
-    window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", onClick, true);
     return () => {
-      window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", onClick, true);
     };
   }, [dirty]);

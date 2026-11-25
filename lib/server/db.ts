@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_noStore as noStore } from "next/cache";
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 
 /**
@@ -30,6 +31,16 @@ export class DatabaseNotConfiguredError extends Error {
   }
 }
 
+/**
+ * Call when a public read failed and the page is about to use built-in defaults instead.
+ * Pages that are pre-rendered and refreshed in the background must not store that fallback
+ * version (it would replace the real content until the next refresh), so this makes the
+ * current render uncacheable. It does nothing on pages that are already rendered per request.
+ */
+export function skipCacheAfterDbError(error: unknown) {
+  if (!(error instanceof DatabaseNotConfiguredError)) noStore();
+}
+
 function pool() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new DatabaseNotConfiguredError();
@@ -41,8 +52,11 @@ function pool() {
       // override the `ssl` option below, which breaks hosts with a private CA (e.g. Aiven).
       // Drop it so the explicit `ssl` setting decides; the connection is still encrypted.
       connectionString: useTls ? url.replace(/([?&])sslmode=[^&]*&?/, "$1").replace(/[?&]$/, "") : url,
-      max: 5,
-      idleTimeoutMillis: 30_000,
+      // The hosted database allows only ~15 connections in total, and most are used by the
+      // provider itself, so only a couple are free for the app. Keep every pool tiny (on Vercel
+      // each server instance has its own) and hand idle connections back quickly.
+      max: process.env.VERCEL ? 1 : 2,
+      idleTimeoutMillis: process.env.VERCEL ? 3_000 : 2_000,
       // Hosted Postgres (Neon, Supabase, RDS…) requires TLS; local doesn't.
       ssl: local || /sslmode=disable/.test(url) ? undefined : { rejectUnauthorized: false },
     });
@@ -50,10 +64,22 @@ function pool() {
   return globalForDb.pgPool;
 }
 
+/** Postgres "too many connections" (53300): a slot usually frees up within a second, so wait and retry. */
+async function whenSlotFree<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if ((error as { code?: string }).code !== "53300" || attempt >= 4) throw error;
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+  }
+}
+
 export async function query<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []) {
   await ensureSchema();
   if (!CACHEABLE.test(text)) {
-    const result = await pool().query<T>(text, params);
+    const result = await whenSlotFree(() => pool().query<T>(text, params));
     if (!/^\s*SELECT/i.test(text)) readCache().clear();
     return result;
   }
@@ -61,7 +87,7 @@ export async function query<T extends QueryResultRow = QueryResultRow>(text: str
   const hit = readCache().get(key);
   // Copy the rows on the way out: callers may mutate them.
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return withRows(hit.value as QueryResult<T>);
-  const result = await pool().query<T>(text, params);
+  const result = await whenSlotFree(() => pool().query<T>(text, params));
   // Only plain data is cached: a pg result also carries row-parser functions, which can't be cloned.
   readCache().set(key, { at: Date.now(), value: withRows(result) });
   return result;
@@ -69,7 +95,7 @@ export async function query<T extends QueryResultRow = QueryResultRow>(text: str
 
 export async function transaction<T>(fn: (client: PoolClient) => Promise<T>) {
   await ensureSchema();
-  const client = await pool().connect();
+  const client = await whenSlotFree(() => pool().connect());
   try {
     await client.query("BEGIN");
     const result = await fn(client);
@@ -171,7 +197,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 CREATE TABLE IF NOT EXISTS job_applications (
   id               UUID PRIMARY KEY,
-  job_id           TEXT REFERENCES jobs(id) ON DELETE SET NULL,
+  job_id           TEXT REFERENCES jobs(id) ON DELETE SET NULL ON UPDATE CASCADE,
   job_title        TEXT,
   name             TEXT NOT NULL,
   email            TEXT NOT NULL,
@@ -195,6 +221,16 @@ CREATE TABLE IF NOT EXISTS job_applications (
 CREATE INDEX IF NOT EXISTS job_applications_created_idx ON job_applications (created_at DESC);
 CREATE INDEX IF NOT EXISTS job_applications_job_idx ON job_applications (job_id);
 
+-- Older databases: renaming a job's page link must carry its applications along (it used to be blocked).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'job_applications_job_id_fkey' AND confupdtype <> 'c') THEN
+    ALTER TABLE job_applications DROP CONSTRAINT job_applications_job_id_fkey;
+    ALTER TABLE job_applications ADD CONSTRAINT job_applications_job_id_fkey
+      FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
+
 -- Resumes are kept apart so listing applications never loads file bytes.
 CREATE TABLE IF NOT EXISTS application_resumes (
   application_id UUID PRIMARY KEY REFERENCES job_applications(id) ON DELETE CASCADE,
@@ -202,6 +238,13 @@ CREATE TABLE IF NOT EXISTS application_resumes (
   mime_type      TEXT NOT NULL,
   size_bytes     INTEGER NOT NULL,
   data           BYTEA NOT NULL
+);
+
+-- Request counters for the login, contact and application forms (shared by every server instance).
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key      TEXT PRIMARY KEY,
+  count    INTEGER NOT NULL,
+  reset_at TIMESTAMPTZ NOT NULL
 );
 
 -- LinkedIn posts and carousels (Admin → Social posts). Each row is a validated JSON document.
@@ -217,7 +260,7 @@ let ready: Promise<void> | null = null;
 
 function ensureSchema() {
   ready ??= (async () => {
-    await pool().query(SCHEMA);
+    await whenSlotFree(() => pool().query(SCHEMA));
     const { migrateLegacyStore } = await import("@/lib/server/store-migrate");
     await migrateLegacyStore(pool());
     const { seedDatabase } = await import("@/lib/server/seeds");

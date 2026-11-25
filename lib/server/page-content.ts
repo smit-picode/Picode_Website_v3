@@ -5,7 +5,7 @@ import type { Pool } from "pg";
 import { PAGE_KEYS, PAGE_SCHEMAS, type PageContentMap, type PageKey } from "@/lib/content/page-content";
 import { PAGE_DEFAULTS } from "@/lib/content/page-defaults";
 import { defaultServicesContent } from "@/lib/content/services-content";
-import { query } from "@/lib/server/db";
+import { query, skipCacheAfterDbError } from "@/lib/server/db";
 
 /**
  * Page content documents in PostgreSQL (site_content, key "page:<name>").
@@ -23,6 +23,7 @@ async function load<K extends PageKey>(key: K): Promise<PageContentMap[K]> {
     console.error(`[content] Stored "${key}" content is invalid; using the built-in copy.`, parsed.error.issues[0]);
   } catch (error) {
     console.error(`[content] Could not load "${key}" content; using the built-in copy.`, error);
+    skipCacheAfterDbError(error);
   }
   return PAGE_DEFAULTS[key]();
 }

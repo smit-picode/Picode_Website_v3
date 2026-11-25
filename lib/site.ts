@@ -3,7 +3,11 @@ export const siteConfig = {
   tagline: "Your Vision, Our Expertise",
   description:
     "Picode is an AI-native software engineering company. We build AI-native digital solutions (web, mobile, automation and data products) that enable and accelerate your growth.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  // NEXT_PUBLIC_SITE_URL wins; on Vercel the production domain is the next best thing (so the sitemap
+  // and share links never point at localhost); localhost is only for local development.
+  url:
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
 } as const;
 
 // Emails, offices, phone numbers and addresses are managed in /admin

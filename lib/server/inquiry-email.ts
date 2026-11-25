@@ -102,6 +102,15 @@ export function buildInquiryEmail(inq: Inquiry) {
 
 /** Sends the team notification. Never throws: the inquiry is already stored. */
 export async function sendInquiryNotification(inq: Inquiry): Promise<void> {
+  try {
+    await sendInquiryEmail(inq);
+  } catch (error) {
+    // e.g. the mail settings couldn't be read: the inquiry is already saved, so don't fail the request.
+    console.error("[contact] Email notification failed:", error);
+  }
+}
+
+async function sendInquiryEmail(inq: Inquiry): Promise<void> {
   const cfg = await getMailConfig();
   const to = cfg?.notifyTo ?? [];
   if (!cfg || !to.length) return;
@@ -128,6 +137,14 @@ export async function sendInquiryNotification(inq: Inquiry): Promise<void> {
 
 /** Tells the team about a new application (CAREERS_NOTIFY_TO, else INQUIRY_NOTIFY_TO). Never throws. */
 export async function sendApplicationNotification(app: Application): Promise<void> {
+  try {
+    await sendApplicationEmail(app);
+  } catch (error) {
+    console.error("[careers] Email notification failed:", error);
+  }
+}
+
+async function sendApplicationEmail(app: Application): Promise<void> {
   const cfg = await getMailConfig();
   const to = cfg?.careersNotifyTo ?? [];
   if (!cfg || !to.length) return;

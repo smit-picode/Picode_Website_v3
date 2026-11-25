@@ -10,7 +10,7 @@ import type { JarvisMessage } from "@/components/jarvis/jarvis-panel";
 const JarvisPanel = dynamic(() => import("@/components/jarvis/jarvis-panel"), { ssr: false });
 
 /** Floating assistant button, bottom-right on every public page. */
-export function JarvisLauncher({ whatsapp, responseTime }: { whatsapp: string; responseTime: string }) {
+export function JarvisLauncher({ whatsapp, responseTime }: { whatsapp: string | null; responseTime: string }) {
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
   const [messages, setMessages] = useState<JarvisMessage[]>([]);

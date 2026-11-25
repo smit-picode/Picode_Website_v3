@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { deliverContactSubmission } from "@/lib/server/contact-service";
-import { getClientIp, rateLimit } from "@/lib/server/rate-limit";
+import { getClientIp, rateLimitShared } from "@/lib/server/rate-limit";
 import {
   contactSchema,
   type ContactFieldErrors,
@@ -19,7 +19,7 @@ function json(body: ContactResponse, init?: ResponseInit) {
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
 
-  const limit = rateLimit(`contact:${ip}`, { limit: 5, windowMs: 10 * 60_000 });
+  const limit = await rateLimitShared(`contact:${ip}`, { limit: 5, windowMs: 10 * 60_000 });
   if (!limit.success) {
     return json(
       { ok: false, error: "Too many requests. Please try again in a few minutes." },

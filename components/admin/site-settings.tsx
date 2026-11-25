@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition, type ReactNode } from "react"
 import { useFormState } from "react-dom";
 import { AlertTriangle, CalendarClock, CheckCircle2, Download, FileJson, Loader2, Mail, Send, Upload, X } from "lucide-react";
 import { savePreferencesAction, saveSmtpAction, sendTestEmailAction, type FormState } from "@/app/admin/actions";
-import { SavedToast, SaveButton } from "@/components/admin/form-bits";
+import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { MailStatus, SmtpView } from "@/lib/content/mail";
@@ -84,6 +84,7 @@ function FormatsCard({ preferences }: { preferences: Preferences }) {
         <div className="mt-8 flex flex-wrap items-center gap-4">
           <SaveButton />
           <SavedToast message={state.ok ? state.message : undefined} stamp={state} />
+          <FormError message={state.ok ? undefined : state.error} />
         </div>
       </form>
     </Card>
@@ -232,6 +233,7 @@ function EmailCard({ smtp, status }: { smtp: SmtpView | null; status: MailStatus
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <SaveButton />
           <SavedToast message={state.ok ? state.message : undefined} stamp={state} />
+          <FormError message={state.ok ? undefined : state.error} />
         </div>
       </form>
 

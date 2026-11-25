@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useFormState } from "react-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { saveSettingsAction, type FormState } from "@/app/admin/actions";
-import { SavedToast, SaveButton } from "@/components/admin/form-bits";
+import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { Input } from "@/components/ui/input";
 import type { OptionalSetting, SiteSettings } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
@@ -69,6 +69,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
       <div className="mt-8 flex flex-wrap items-center gap-4">
         <SaveButton />
         <SavedToast message={state.ok ? state.message : undefined} stamp={state} />
+        <FormError message={state.ok ? undefined : state.error} />
       </div>
     </form>
   );

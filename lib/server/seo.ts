@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Metadata } from "next";
 import { DEFAULT_SEO, SEO_PAGES, seoPageSchema, type SeoPage, type SeoPageKey } from "@/lib/content/seo";
-import { query } from "@/lib/server/db";
+import { query, skipCacheAfterDbError } from "@/lib/server/db";
 
 /** All pages' SEO settings: saved values merged over the defaults (bad or missing entries fall back). */
 export async function getSeo(): Promise<Record<SeoPageKey, SeoPage>> {
@@ -19,6 +19,7 @@ export async function getSeo(): Promise<Record<SeoPageKey, SeoPage>> {
   } catch (error) {
     // Database down: pages still get the built-in metadata.
     console.error("[seo] Could not load SEO settings:", error);
+    skipCacheAfterDbError(error);
   }
   return out;
 }

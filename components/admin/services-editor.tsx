@@ -222,15 +222,6 @@ export function ServicesEditor({ initial, isCustom }: { initial: ServicesContent
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [dirty, save]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   /* ---------- list actions ---------- */
   const list = (s: Section) => c[s] as unknown as Obj[];

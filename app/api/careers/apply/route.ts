@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { applicationSchema, RESUME_MAX_BYTES, type ApplicationFieldErrors, type ApplyResponse } from "@/lib/content/careers";
 import { createApplication, getJob, readResume, ResumeError } from "@/lib/server/careers";
 import { sendApplicationNotification } from "@/lib/server/inquiry-email";
-import { getClientIp, rateLimit } from "@/lib/server/rate-limit";
+import { getClientIp, rateLimitShared } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ function json(body: ApplyResponse, init?: ResponseInit) {
 /** Job application or general resume submission (multipart/form-data). */
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
-  const limit = rateLimit(`apply:${ip}`, { limit: 5, windowMs: 30 * 60_000 });
+  const limit = await rateLimitShared(`apply:${ip}`, { limit: 5, windowMs: 30 * 60_000 });
   if (!limit.success) {
     return json({ ok: false, error: "Too many applications from this connection. Please try again later." }, { status: 429 });
   }

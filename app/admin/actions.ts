@@ -34,7 +34,7 @@ import {
   setApplicationStatus,
   setJobPublished,
 } from "@/lib/server/careers";
-import { getClientIp, rateLimit } from "@/lib/server/rate-limit";
+import { getClientIp, rateLimit, rateLimitShared } from "@/lib/server/rate-limit";
 import {
   deleteCaseStudy,
   deleteInquiry,
@@ -67,6 +67,23 @@ function fieldErrorsFrom(error: z.ZodError) {
   return out;
 }
 
+/** Shown when a save fails for a reason the editor can't fix (e.g. the database is busy). */
+const SAVE_FAILED = "Could not save right now. Please try again in a moment.";
+
+/**
+ * Runs a save and turns an unexpected failure into a message the form can show, instead of the
+ * whole page falling over. Next.js's own redirects and not-found signals pass straight through.
+ */
+async function guarded<T extends { error?: string }>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (String((error as { digest?: unknown })?.digest ?? "").startsWith("NEXT_")) throw error;
+    console.error("[admin] Save failed:", error);
+    return { error: SAVE_FAILED } as T;
+  }
+}
+
 /** Public site content changed → re-render home, footer, etc. */
 function refreshPublicSite() {
   revalidatePath("/", "layout");
@@ -82,7 +99,7 @@ const loginSchema = z.object({
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ip = getClientIp(headers());
-  const limit = rateLimit(`admin-login:${ip}`, { limit: 5, windowMs: 15 * 60_000 });
+  const limit = await rateLimitShared(`admin-login:${ip}`, { limit: 5, windowMs: 15 * 60_000 });
   if (!limit.success) {
     return { error: "Too many attempts. Please wait 15 minutes and try again." };
   }
@@ -135,6 +152,10 @@ function slugify(value: string) {
 
 export async function saveOfficeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => saveOfficeSave(formData));
+}
+
+async function saveOfficeSave(formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = officeSchema.safeParse({
     ...raw,
@@ -160,6 +181,10 @@ export async function deleteOfficeAction(id: string) {
 
 export async function saveSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => saveSettingsSave(formData));
+}
+
+async function saveSettingsSave(formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const show = Object.fromEntries(OPTIONAL_SETTINGS.map((k) => [k, raw[`show_${k}`] === "on"]));
   const parsed = siteSettingsSchema.safeParse({ ...raw, show });
@@ -183,6 +208,10 @@ async function cleanUpMedia(paths: string[]) {
 
 export async function saveCaseStudyAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => saveCaseStudySave(formData));
+}
+
+async function saveCaseStudySave(formData: FormData): Promise<FormState> {
   const text = (key: string) => {
     const v = formData.get(key);
     return typeof v === "string" ? v : "";
@@ -305,6 +334,10 @@ function refreshCareers(jobIds: string[] = []) {
 
 export async function saveJobAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => saveJobSave(formData));
+}
+
+async function saveJobSave(formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const originalId = raw.originalId || undefined;
   const parsed = jobFormSchema.safeParse({
@@ -363,6 +396,10 @@ const preferencesFormSchema = z.object({
 
 export async function savePreferencesAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => savePreferencesSave(formData));
+}
+
+async function savePreferencesSave(formData: FormData): Promise<FormState> {
   const parsed = preferencesFormSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
   await savePreferences(parsed.data);
@@ -377,6 +414,10 @@ export type ServicesSaveState = { ok?: boolean; error?: string; message?: string
 
 export async function saveServicesContentAction(json: string): Promise<ServicesSaveState> {
   await requireAdmin();
+  return guarded(() => saveServicesContentSave(json));
+}
+
+async function saveServicesContentSave(json: string): Promise<ServicesSaveState> {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
@@ -413,6 +454,10 @@ export async function resetServicesContentAction(): Promise<ServicesSaveState> {
 
 export async function saveLegalContentAction(key: string, json: string): Promise<ServicesSaveState> {
   await requireAdmin();
+  return guarded(() => saveLegalContentSave(key, json));
+}
+
+async function saveLegalContentSave(key: string, json: string): Promise<ServicesSaveState> {
   const k = z.enum(LEGAL_KEYS).safeParse(key);
   if (!k.success) return { error: "Unknown page." };
   let raw: unknown;
@@ -451,6 +496,10 @@ export async function resetLegalContentAction(key: string): Promise<ServicesSave
 
 export async function saveSmtpAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => saveSmtpSave(formData));
+}
+
+async function saveSmtpSave(formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = smtpFormSchema.safeParse({ ...raw, enabled: raw.enabled === "on", password: raw.password ?? "" });
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
@@ -490,6 +539,10 @@ function refreshBlog(slugs: string[] = []) {
 
 export async function saveBlogPostAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
+  return guarded(() => saveBlogPostSave(formData));
+}
+
+async function saveBlogPostSave(formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const originalSlug = raw.originalSlug || undefined;
   const parsed = blogFormSchema.safeParse({

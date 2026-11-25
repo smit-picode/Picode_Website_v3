@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Pool } from "pg";
 import { SEED_POSTS, type BlogCategory, type BlogFormInput, type BlogPost, type CoverStyle } from "@/lib/content/blog";
-import { query } from "@/lib/server/db";
+import { query, transaction } from "@/lib/server/db";
 
 type Row = {
   slug: string;
@@ -61,21 +61,24 @@ export async function savePost(p: BlogFormInput, originalSlug?: string) {
   const values = [
     p.slug, p.title, p.excerpt, p.category, p.tags, p.authorName, p.authorRole, p.cover, p.body, p.featured, p.published, p.publishedAt,
   ];
-  if (p.featured) await query("UPDATE blog_posts SET featured = false WHERE featured"); // one featured post
-  if (originalSlug) {
-    const { rowCount } = await query(
-      `UPDATE blog_posts SET slug=$1, title=$2, excerpt=$3, category=$4, tags=$5, author_name=$6, author_role=$7, cover=$8,
-              body=$9, featured=$10, published=$11, published_at=$12::date, updated_at=now()
-        WHERE slug=$13`,
-      [...values, originalSlug],
+  // One transaction: the previous featured post is only un-featured if this save goes through.
+  await transaction(async (c) => {
+    if (p.featured) await c.query("UPDATE blog_posts SET featured = false WHERE featured"); // one featured post
+    if (originalSlug) {
+      const { rowCount } = await c.query(
+        `UPDATE blog_posts SET slug=$1, title=$2, excerpt=$3, category=$4, tags=$5, author_name=$6, author_role=$7, cover=$8,
+                body=$9, featured=$10, published=$11, published_at=$12::date, updated_at=now()
+          WHERE slug=$13`,
+        [...values, originalSlug],
+      );
+      if (rowCount) return;
+    }
+    await c.query(
+      `INSERT INTO blog_posts (slug, title, excerpt, category, tags, author_name, author_role, cover, body, featured, published, published_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date)`,
+      values,
     );
-    if (rowCount) return;
-  }
-  await query(
-    `INSERT INTO blog_posts (slug, title, excerpt, category, tags, author_name, author_role, cover, body, featured, published, published_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date)`,
-    values,
-  );
+  });
 }
 
 export async function setPostPublished(slug: string, published: boolean) {

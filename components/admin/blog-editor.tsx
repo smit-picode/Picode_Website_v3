@@ -52,16 +52,6 @@ export function BlogEditor({ post, dateFormat }: { post: BlogPost | null; dateFo
   const scheduled = published && publishedAt > localYmd(new Date());
   const status = !published ? "Draft" : scheduled ? "Scheduled" : "Live";
 
-  // Warn before leaving with unsaved changes.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (ev: BeforeUnloadEvent) => {
-      ev.preventDefault();
-      ev.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   // Ctrl/Cmd+S saves.
   useEffect(() => {

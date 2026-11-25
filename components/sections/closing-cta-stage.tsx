@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowRight, Clock, Mail } from "lucide-react";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { WHATSAPP_UNAVAILABLE, WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import type { HomeContent } from "@/lib/content/page-content";
 import { replyWhen } from "@/lib/utils";
 
@@ -15,11 +16,12 @@ export function ClosingCtaStage({
   content: c,
 }: {
   email: string;
-  whatsapp: string;
+  whatsapp: string | null;
   responseTime: string;
   content: HomeContent["closing"];
 }) {
-  const wa = whatsapp.replace(/\D/g, "");
+  const wa = (whatsapp ?? "").replace(/\D/g, "");
+  const [waNote, setWaNote] = useState(false);
 
   return (
     <section aria-labelledby="closing-cta-title" className="bg-surface-muted pb-24 pt-12 lg:pb-28">
@@ -38,6 +40,7 @@ export function ClosingCtaStage({
               </p>
             </div>
 
+            <div className="shrink-0">
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <ButtonLink href="/contact#contact" size="lg" rightIcon={<ArrowRight className="size-4" aria-hidden />}>
                 {c.primaryLabel}
@@ -53,6 +56,18 @@ export function ClosingCtaStage({
                   {c.whatsappLabel}
                 </a>
               )}
+              {!wa && whatsapp === "" && (
+                <button type="button" onClick={() => setWaNote(true)} className={buttonClasses({ variant: "outline", size: "lg" })}>
+                  <WhatsAppIcon className="size-4 text-[#25D366]" />
+                  {c.whatsappLabel}
+                </button>
+              )}
+            </div>
+            {waNote && (
+              <p role="status" className="mt-3 max-w-xs text-sm text-gray-500">
+                {WHATSAPP_UNAVAILABLE}
+              </p>
+            )}
             </div>
           </div>
 

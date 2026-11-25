@@ -19,6 +19,14 @@ function toPost(r: Row): SocialPost | null {
 
 const kindOf = (p: SocialPostInput) => (p.slides.length > 1 ? "carousel" : "single");
 
+/**
+ * The website popup asks for today's greeting on every page view, so the list it chooses from is
+ * kept for a minute instead of being read from the database each time. Saving or deleting a post
+ * clears it right away; the admin screens and the popup preview always read fresh data.
+ */
+const POPUP_LIST_TTL_MS = 60_000;
+const popupStore = globalThis as unknown as { popupPosts?: { at: number; posts: SocialPost[] } | null };
+
 export async function listSocialPosts(): Promise<SocialPost[]> {
   const { rows } = await query<Row>("SELECT id, data, updated_at FROM social_posts ORDER BY sort_order, updated_at DESC");
   return rows.map(toPost).filter((p): p is SocialPost => p !== null);
@@ -40,6 +48,7 @@ export async function saveSocialPost(p: SocialPostInput): Promise<SocialPost> {
      RETURNING id, data, updated_at`,
     [id, JSON.stringify(data)],
   );
+  popupStore.popupPosts = null;
   const saved = toPost(rows[0]);
   if (!saved) throw new Error("Saved post failed validation");
   return saved;
@@ -47,6 +56,7 @@ export async function saveSocialPost(p: SocialPostInput): Promise<SocialPost> {
 
 export async function deleteSocialPost(id: string) {
   await query("DELETE FROM social_posts WHERE id = $1", [id]);
+  popupStore.popupPosts = null;
 }
 
 /** First run only: the 13 carousels and the single-image starters (a flag keeps deleted ones from coming back). */
@@ -165,8 +175,13 @@ export async function enableFestivalPopups(pool: Pool) {
  */
 export async function getActivePopup(today: string, previewId?: string): Promise<SocialPost | null> {
   const { popupWindow } = await import("@/lib/content/festivals");
-  const posts = await listSocialPosts();
-  if (previewId) return posts.find((p) => p.id === previewId && p.popup?.enabled) ?? null;
+  if (previewId) return (await listSocialPosts()).find((p) => p.id === previewId && p.popup?.enabled) ?? null;
+  let cached = popupStore.popupPosts;
+  if (!cached || Date.now() - cached.at > POPUP_LIST_TTL_MS) {
+    cached = { at: Date.now(), posts: await listSocialPosts() };
+    popupStore.popupPosts = cached;
+  }
+  const posts = cached.posts;
   const live = posts
     .map((p) => ({ p, w: popupWindow(p.popup, today) }))
     .filter((x): x is { p: SocialPost; w: { from: string; to: string; date: string } } => x.w !== null && x.w.from <= today && today <= x.w.to)

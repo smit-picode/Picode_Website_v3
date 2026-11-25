@@ -5,7 +5,7 @@ import { useFormState } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ExternalLink, Mail, MapPin, Navigation, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
 import { deleteOfficeAction, saveOfficeAction, type FormState } from "@/app/admin/actions";
-import { SavedToast, SaveButton } from "@/components/admin/form-bits";
+import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { CountryBadge } from "@/components/ui/country-badge";
@@ -218,6 +218,7 @@ function OfficeForm({ office, onClose }: { office: Office | null; onClose: () =>
           Cancel
         </Button>
         <SavedToast message={state.ok ? state.message : undefined} stamp={state} />
+        <FormError message={state.ok ? undefined : state.error} />
       </div>
     </form>
   );

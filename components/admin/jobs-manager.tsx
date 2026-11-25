@@ -11,7 +11,7 @@ import {
   setJobPublishedAction,
   type FormState,
 } from "@/app/admin/actions";
-import { SavedToast, SaveButton } from "@/components/admin/form-bits";
+import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { EMPLOYMENT_TYPES, type JobPost } from "@/lib/content/careers";
@@ -257,6 +257,7 @@ function JobForm({ job, onClose }: { job: JobPost | null; onClose: () => void })
           Cancel
         </button>
         <SavedToast message={state.ok ? state.message : undefined} stamp={state} />
+        <FormError message={state.ok ? undefined : state.error} />
       </div>
     </form>
   );

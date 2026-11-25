@@ -126,15 +126,6 @@ export function ContentForm({
   const dirtyCount = edited.filter(Boolean).length;
   const dirty = dirtyCount > 0;
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   // Highlight the section in view on the outline.
   useEffect(() => {
