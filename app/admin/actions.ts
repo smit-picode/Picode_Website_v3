@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { caseStudySchema, officeSchema, OPTIONAL_SETTINGS, siteSettingsSchema, type CaseStudy, type InquiryStatus } from "@/lib/content/types";
+import { caseStudySchema, officeSchema, officeTitle, OPTIONAL_SETTINGS, siteSettingsSchema, type CaseStudy, type InquiryStatus } from "@/lib/content/types";
 import {
   checkAdminCredentials,
   endAdminSession,
@@ -159,7 +159,7 @@ async function saveOfficeSave(formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = officeSchema.safeParse({
     ...raw,
-    id: raw.id || `${slugify(raw.city ?? "office")}-${crypto.randomUUID().slice(0, 6)}`,
+    id: raw.id || `${slugify(raw.city || raw.country || "office")}-${crypto.randomUUID().slice(0, 6)}`,
     isHeadquarters: raw.isHeadquarters === "on",
   });
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
@@ -167,7 +167,7 @@ async function saveOfficeSave(formData: FormData): Promise<FormState> {
   await upsertOffice(parsed.data);
   refreshPublicSite();
   revalidatePath("/admin");
-  return { ok: true, message: `${parsed.data.city} office saved.` };
+  return { ok: true, message: `${officeTitle(parsed.data)} office saved.` };
 }
 
 export async function deleteOfficeAction(id: string) {

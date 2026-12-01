@@ -9,7 +9,7 @@ import type { GlobePin, PointerRef } from "@/components/contact/globe-scene";
 import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
 import type { ContactContent } from "@/lib/content/page-content";
-import { mapsUrl, officeCode, type Office, type SiteSettings } from "@/lib/content/types";
+import { mapsUrl, officeCode, officePoint, officeTitle, type Office, type SiteSettings } from "@/lib/content/types";
 import { cn, replyWhen } from "@/lib/utils";
 import { clock, type TimeFormat } from "@/lib/format";
 
@@ -95,18 +95,15 @@ export function OfficesBand({
     pointer.current = { x: (e.clientX - r.left) / r.width - 0.5, y: (e.clientY - r.top) / r.height - 0.5 };
   };
 
-  const pins: GlobePin[] = offices.map((o) => ({
-    id: o.id,
-    code: officeCode(o),
-    label: o.city,
-    lat: o.lat,
-    lng: o.lng,
-    url: mapsUrl(o),
-    primary: o.isHeadquarters,
-  }));
+  // Offices without an exact location sit on their country's centre.
+  const pins: GlobePin[] = offices.flatMap((o) => {
+    const at = officePoint(o);
+    return at ? [{ id: o.id, code: officeCode(o), label: officeTitle(o), ...at, url: mapsUrl(o), primary: o.isHeadquarters }] : [];
+  });
   const floating = offices.length <= 2;
   // Floating cards follow the map: the western office on the left, the eastern one on the right.
-  const westToEast = [...offices].sort((x, y) => x.lng - y.lng);
+  const lngOf = (o: Office) => officePoint(o)?.lng ?? 0;
+  const westToEast = [...offices].sort((x, y) => lngOf(x) - lngOf(y));
 
   return (
     <div
@@ -207,6 +204,7 @@ function NodeCard({
 }) {
   const t = useLocalTime(o.timezone);
   const code = officeCode(o);
+  const map = mapsUrl(o);
   const color = o.isHeadquarters ? "45 212 191" : "56 189 248";
   return (
     <motion.article
@@ -258,39 +256,50 @@ function NodeCard({
       </div>
 
       <div className="relative p-5">
-        <h3 className="font-display text-2xl font-semibold tracking-tight text-gray-900">{o.city}</h3>
+        <h3 className="font-display text-2xl font-semibold tracking-tight text-gray-900">{officeTitle(o)}</h3>
         <p className="text-sm text-gray-500">{o.name || o.country}</p>
 
-        <ul className="mt-4 space-y-2.5 text-sm">
-          <li className="flex gap-2.5 text-gray-600">
-            <MapPin className="mt-0.5 size-4 shrink-0 text-primary-strong" aria-hidden />
-            <span>{o.address}</span>
-          </li>
-          <li>
-            <a href={tel(o.phone)} className="inline-flex items-center gap-2.5 font-medium text-gray-900 hover:text-primary-strong">
-              <Phone className="size-4 shrink-0 text-primary-strong" aria-hidden />
-              {o.phone}
-            </a>
-          </li>
-          <li>
-            <a href={`mailto:${o.email}`} className="inline-flex items-center gap-2.5 text-gray-600 hover:text-primary-strong">
-              <Mail className="size-4 shrink-0 text-primary-strong" aria-hidden />
-              {o.email}
-            </a>
-          </li>
-        </ul>
+        {/* Address, phone and email are optional; empty ones are left out. */}
+        {(o.address || o.phone || o.email) && (
+          <ul className="mt-4 space-y-2.5 text-sm">
+            {o.address && (
+              <li className="flex gap-2.5 text-gray-600">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-primary-strong" aria-hidden />
+                <span>{o.address}</span>
+              </li>
+            )}
+            {o.phone && (
+              <li>
+                <a href={tel(o.phone)} className="inline-flex items-center gap-2.5 font-medium text-gray-900 hover:text-primary-strong">
+                  <Phone className="size-4 shrink-0 text-primary-strong" aria-hidden />
+                  {o.phone}
+                </a>
+              </li>
+            )}
+            {o.email && (
+              <li>
+                <a href={`mailto:${o.email}`} className="inline-flex items-center gap-2.5 text-gray-600 hover:text-primary-strong">
+                  <Mail className="size-4 shrink-0 text-primary-strong" aria-hidden />
+                  {o.email}
+                </a>
+              </li>
+            )}
+          </ul>
+        )}
 
+        {map && (
         <a
-          href={mapsUrl(o)}
+          href={map}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`View ${o.city} office on Google Maps`}
+          aria-label={`View ${officeTitle(o)} office on Google Maps`}
           className="group/map mt-5 flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 font-display text-sm font-semibold text-primary-strong transition-colors hover:border-primary/40 hover:bg-primary/[0.06]"
         >
           <Navigation className="size-4" aria-hidden />
           View on Map
           <ArrowUpRight className="size-4 transition-transform group-hover/map:-translate-y-0.5 group-hover/map:translate-x-0.5" aria-hidden />
         </a>
+        )}
       </div>
     </motion.article>
   );

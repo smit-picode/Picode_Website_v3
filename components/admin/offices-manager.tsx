@@ -9,7 +9,7 @@ import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits"
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { CountryBadge } from "@/components/ui/country-badge";
-import { formatCoords, mapsUrl, type Office } from "@/lib/content/types";
+import { formatCoords, mapsUrl, officeTitle, type Office } from "@/lib/content/types";
 
 export function OfficesManager({ offices }: { offices: Office[] }) {
   const [editing, setEditing] = useState<Office | "new" | null>(null);
@@ -43,12 +43,13 @@ export function OfficesManager({ offices }: { offices: Office[] }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="flex items-center gap-2 text-h3">
-                  <CountryBadge code={o.countryCode} /> {o.city}
+                  <CountryBadge code={o.countryCode} /> {officeTitle(o)}
                 </h3>
                 {o.name && <p className="text-sm font-medium text-gray-700">{o.name}</p>}
                 <p className="text-sm text-gray-500">
-                  {o.country}
-                  {o.timezone && ` · ${o.timezone}`}
+                  {o.city ? o.country : ""}
+                  {o.city && o.timezone ? " · " : ""}
+                  {o.timezone}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -58,7 +59,7 @@ export function OfficesManager({ offices }: { offices: Office[] }) {
                 <button
                   type="button"
                   onClick={() => setEditing(o)}
-                  aria-label={`Edit ${o.city}`}
+                  aria-label={`Edit ${officeTitle(o)}`}
                   className="inline-flex size-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
                 >
                   <Pencil className="size-4" />
@@ -66,7 +67,7 @@ export function OfficesManager({ offices }: { offices: Office[] }) {
                 <button
                   type="button"
                   onClick={() => setConfirmId(o.id)}
-                  aria-label={`Delete ${o.city}`}
+                  aria-label={`Delete ${officeTitle(o)}`}
                   className="inline-flex size-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-danger/40 hover:text-danger"
                 >
                   <Trash2 className="size-4" />
@@ -75,31 +76,43 @@ export function OfficesManager({ offices }: { offices: Office[] }) {
             </div>
 
             <ul className="mt-5 space-y-2 text-sm">
-              <li className="flex gap-2.5 text-gray-600">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-primary-strong" aria-hidden /> {o.address}
-              </li>
-              <li className="flex items-center gap-2.5 text-gray-900">
-                <Phone className="size-4 shrink-0 text-primary-strong" aria-hidden /> {o.phone}
-              </li>
-              <li className="flex items-center gap-2.5 text-gray-600">
-                <Mail className="size-4 shrink-0 text-primary-strong" aria-hidden /> {o.email}
-              </li>
+              {o.address && (
+                <li className="flex gap-2.5 text-gray-600">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-primary-strong" aria-hidden /> {o.address}
+                </li>
+              )}
+              {o.phone && (
+                <li className="flex items-center gap-2.5 text-gray-900">
+                  <Phone className="size-4 shrink-0 text-primary-strong" aria-hidden /> {o.phone}
+                </li>
+              )}
+              {o.email && (
+                <li className="flex items-center gap-2.5 text-gray-600">
+                  <Mail className="size-4 shrink-0 text-primary-strong" aria-hidden /> {o.email}
+                </li>
+              )}
               <li>
-                <a
-                  href={mapsUrl(o)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2.5 font-mono text-xs text-gray-500 hover:text-primary-strong"
-                >
-                  <Navigation className="size-4 shrink-0 text-primary-strong" aria-hidden /> {formatCoords(o.lat, o.lng)}
-                  <ExternalLink className="size-3" aria-hidden />
-                </a>
+                {o.lat !== undefined && o.lng !== undefined ? (
+                  <a
+                    href={mapsUrl(o) ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 font-mono text-xs text-gray-500 hover:text-primary-strong"
+                  >
+                    <Navigation className="size-4 shrink-0 text-primary-strong" aria-hidden /> {formatCoords(o.lat, o.lng)}
+                    <ExternalLink className="size-3" aria-hidden />
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-2.5 text-xs text-gray-400">
+                    <Navigation className="size-4 shrink-0" aria-hidden /> No exact location (shown on the country)
+                  </span>
+                )}
               </li>
             </ul>
 
             {confirmId === o.id && (
               <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-danger/10 p-3 text-sm text-danger">
-                Remove the {o.city} office from the website?
+                Remove the {officeTitle(o)} office from the website?
                 <button
                   type="button"
                   onClick={() => {
@@ -142,7 +155,7 @@ function OfficeForm({ office, onClose }: { office: Office | null; onClose: () =>
   return (
     <form action={action} noValidate className="rounded-2xl border border-primary/30 bg-surface p-6 shadow-float sm:p-8">
       <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-h3">{office ? `Edit ${office.city}` : "New office"}</h2>
+        <h2 className="text-h3">{office ? `Edit ${officeTitle(office)}` : "New office"}</h2>
         <button
           type="button"
           onClick={onClose}
@@ -161,7 +174,7 @@ function OfficeForm({ office, onClose }: { office: Office | null; onClose: () =>
           placeholder="Picode India"
           defaultValue={office?.name}
           error={e.name}
-          hint="Shown on the office card under the city"
+          hint="Shown on the office card under the title"
           wrapperClassName="sm:col-span-4"
         />
         <Input
@@ -171,10 +184,18 @@ function OfficeForm({ office, onClose }: { office: Office | null; onClose: () =>
           maxLength={4}
           defaultValue={office?.code}
           error={e.code}
-          hint="Short tag on the globe, e.g. BLR"
+          hint="Short tag on the globe, e.g. IN"
           wrapperClassName="sm:col-span-2"
         />
-        <Input name="city" label="City" placeholder="Bengaluru" defaultValue={office?.city} error={e.city} wrapperClassName="sm:col-span-2" />
+        <Input
+          name="city"
+          label="City or area (optional)"
+          placeholder="e.g. Shams"
+          defaultValue={office?.city}
+          error={e.city}
+          hint="Empty = the card shows the country"
+          wrapperClassName="sm:col-span-2"
+        />
         <Input name="country" label="Country" placeholder="India" defaultValue={office?.country} error={e.country} wrapperClassName="sm:col-span-2" />
         <Input
           name="countryCode"
@@ -188,15 +209,15 @@ function OfficeForm({ office, onClose }: { office: Office | null; onClose: () =>
         />
         <Textarea
           name="address"
-          label="Address"
+          label="Address (optional)"
           rows={2}
-          placeholder="Street, area, city, postcode"
+          placeholder="Leave empty to keep the office generic"
           defaultValue={office?.address}
           error={e.address}
           wrapperClassName="sm:col-span-6"
         />
-        <Input name="phone" type="tel" label="Phone" placeholder="+91 80 1234 5678" defaultValue={office?.phone} error={e.phone} wrapperClassName="sm:col-span-3" />
-        <Input name="email" type="email" label="Office email" placeholder="india@company.com" defaultValue={office?.email} error={e.email} wrapperClassName="sm:col-span-3" />
+        <Input name="phone" type="tel" label="Phone (optional)" placeholder="+91 80 1234 5678" defaultValue={office?.phone} error={e.phone} wrapperClassName="sm:col-span-3" />
+        <Input name="email" type="email" label="Office email (optional)" placeholder="india@company.com" defaultValue={office?.email} error={e.email} wrapperClassName="sm:col-span-3" />
         <Input name="label" label="Label" placeholder="Headquarters" defaultValue={office?.label} error={e.label} wrapperClassName="sm:col-span-2" />
         <Input name="timezone" label="Timezone" placeholder="IST (UTC+5:30)" defaultValue={office?.timezone} error={e.timezone} wrapperClassName="sm:col-span-2" />
         <CoordinateFields office={office} errors={e} />
@@ -229,8 +250,8 @@ function OfficeForm({ office, onClose }: { office: Office | null; onClose: () =>
  * when you right-click a place) and a live "check on Google Maps" link.
  */
 function CoordinateFields({ office, errors }: { office: Office | null; errors: Record<string, string> }) {
-  const [lat, setLat] = useState(office ? String(office.lat) : "");
-  const [lng, setLng] = useState(office ? String(office.lng) : "");
+  const [lat, setLat] = useState(office?.lat !== undefined ? String(office.lat) : "");
+  const [lng, setLng] = useState(office?.lng !== undefined ? String(office.lng) : "");
   const valid = lat !== "" && lng !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
 
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>) {
@@ -248,7 +269,7 @@ function CoordinateFields({ office, errors }: { office: Office | null; errors: R
           name="lat"
           type="number"
           step="any"
-          label="Latitude"
+          label="Latitude (optional)"
           value={lat}
           onChange={(ev) => setLat(ev.target.value)}
           onPaste={onPaste}
@@ -259,7 +280,7 @@ function CoordinateFields({ office, errors }: { office: Office | null; errors: R
           name="lng"
           type="number"
           step="any"
-          label="Longitude"
+          label="Longitude (optional)"
           value={lng}
           onChange={(ev) => setLng(ev.target.value)}
           onPaste={onPaste}
@@ -268,10 +289,11 @@ function CoordinateFields({ office, errors }: { office: Office | null; errors: R
         />
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-        Tip: right-click the building in Google Maps, click the coordinates to copy them, and paste here.
+        Optional. Leave both empty to show the office on its country with no map link. For an exact pin, right-click
+        the place in Google Maps, click the coordinates to copy them, and paste here.
         {valid && (
           <a
-            href={mapsUrl({ lat: Number(lat), lng: Number(lng) })}
+            href={mapsUrl({ lat: Number(lat), lng: Number(lng) }) ?? undefined}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 font-medium text-primary-strong hover:underline"

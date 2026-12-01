@@ -2,6 +2,7 @@ import "server-only";
 
 import { getSiteKnowledge, type KnowledgeSection, type SiteKnowledge } from "@/lib/server/jarvis-knowledge";
 import { getOffices, getPublicSettings } from "@/lib/server/store";
+import { officePlace } from "@/lib/content/types";
 import { replyWhen } from "@/lib/utils";
 
 /**
@@ -65,7 +66,7 @@ function knowledgeText(ctx: Context) {
   }
   lines.push(`\n## Contact`);
   lines.push(`Send people to ${ctx.contactHref}. General: ${settings.generalEmail}. Sales: ${settings.salesEmail}. Careers: ${settings.careersEmail}. Response time: ${settings.responseTime}.`);
-  if (offices.length) lines.push(`Offices: ${offices.map((o) => `${o.city}, ${o.country}${o.label ? ` (${o.label})` : ""}`).join("; ")}.`);
+  if (offices.length) lines.push(`Offices: ${offices.map((o) => `${officePlace(o)}${o.label ? ` (${o.label})` : ""}`).join("; ")}.`);
 
   lines.push(`\n## Website content`);
   let size = lines.join("\n").length;
@@ -324,7 +325,7 @@ const intents: Intent[] = [
     test: /where|office|location|based|country|address/i,
     answer: (ctx) =>
       ctx.offices.length
-        ? `Our offices: ${ctx.offices.map((o) => `${o.city}, ${o.country}${o.label ? ` (${o.label})` : ""}`).join("; ")}. Details are in the [contact section](${ctx.contactHref}).`
+        ? `Our offices: ${ctx.offices.map((o) => `${officePlace(o)}${o.label ? ` (${o.label})` : ""}`).join("; ")}. Details are in the [contact section](${ctx.contactHref}).`
         : `You can find how to reach us in the [contact section](${ctx.contactHref}).`,
   },
   {

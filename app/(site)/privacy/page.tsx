@@ -20,7 +20,7 @@ export default async function PrivacyPage() {
     <LegalDocumentView
       doc={doc}
       email={settings.generalEmail || settings.supportEmail || settings.salesEmail}
-      address={hq?.address ?? "our registered office"}
+      address={hq?.address || "our registered office"}
       dateFormat={preferences.dateFormat}
       related={{ label: "Terms of Service", href: "/terms" }}
     />

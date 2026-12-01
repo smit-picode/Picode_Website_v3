@@ -29,6 +29,7 @@ import { mailStatus } from "@/lib/server/mail-config";
 import { PAGE_ADMIN_HREF, PAGE_KEYS, PAGE_LABELS, type PageKey } from "@/lib/content/page-content";
 import { getPageContent, pageContentUpdatedAt } from "@/lib/server/page-content";
 import { getCaseStudies, getOffices, getPreferences, getSettings, getSmtp, listInquiries } from "@/lib/server/store";
+import { officePlace } from "@/lib/content/types";
 
 const TABS = [
   "overview",
@@ -368,10 +369,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
             {offices.map((o) => (
               <li key={o.id} className="text-sm">
                 <p className="font-semibold text-gray-900">
-                  {o.city}, {o.country} {o.isHeadquarters && <span className="ml-1 text-xs font-medium text-primary-strong">HQ</span>}
+                  {officePlace(o)} {o.isHeadquarters && <span className="ml-1 text-xs font-medium text-primary-strong">HQ</span>}
                 </p>
-                <p className="text-gray-500">{o.phone}</p>
-                <p className="text-gray-500">{o.email}</p>
+                {o.phone && <p className="text-gray-500">{o.phone}</p>}
+                {o.email && <p className="text-gray-500">{o.email}</p>}
               </li>
             ))}
           </ul>

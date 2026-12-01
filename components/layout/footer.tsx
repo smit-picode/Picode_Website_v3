@@ -4,6 +4,7 @@ import { Logo } from "@/components/layout/logo";
 import { BackToTop, FooterWordmark } from "@/components/layout/footer-extras";
 import { Container } from "@/components/ui/container";
 import { CountryBadge } from "@/components/ui/country-badge";
+import { officePlace } from "@/lib/content/types";
 import { getOffices, getPublicSettings } from "@/lib/server/store";
 import { getPageContent } from "@/lib/server/page-content";
 
@@ -91,15 +92,17 @@ export async function Footer() {
                   <li key={office.id} className="text-sm">
                     <p className="flex items-center gap-2 font-display font-medium text-white">
                       <CountryBadge code={office.countryCode} />
-                      {office.city}, {office.country}
+                      {officePlace(office)}
                     </p>
-                    <a
-                      href={`tel:${office.phone.replace(/[^\d+]/g, "")}`}
-                      className="mt-1.5 flex items-center gap-2 transition-colors hover:text-white"
-                    >
-                      <Phone className="size-3.5 text-primary" aria-hidden />
-                      {office.phone}
-                    </a>
+                    {office.phone && (
+                      <a
+                        href={`tel:${office.phone.replace(/[^\d+]/g, "")}`}
+                        className="mt-1.5 flex items-center gap-2 transition-colors hover:text-white"
+                      >
+                        <Phone className="size-3.5 text-primary" aria-hidden />
+                        {office.phone}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

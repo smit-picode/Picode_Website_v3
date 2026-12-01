@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const blankToUndefined = (v: unknown) => (v === "" || v === null || v === undefined ? undefined : v);
+
 export const officeSchema = z.object({
   id: z.string().min(1),
   /** Display name, e.g. "Picode India". */
@@ -12,7 +14,8 @@ export const officeSchema = z.object({
     .regex(/^[A-Za-z]*$/, "Letters only")
     .transform((v) => v.toUpperCase())
     .default(""),
-  city: z.string().trim().min(2, "City is required").max(60),
+  /** Optional: a city or area ("Bengaluru", "Shams"). Empty = the office is shown by country only. */
+  city: z.string().trim().max(60).default(""),
   country: z.string().trim().min(2, "Country is required").max(60),
   /** ISO 3166-1 alpha-2 (shown as a country badge). */
   countryCode: z
@@ -21,13 +24,19 @@ export const officeSchema = z.object({
     .length(2, "Use a 2-letter country code")
     .transform((v) => v.toUpperCase()),
   label: z.string().trim().max(40).default(""),
-  address: z.string().trim().min(5, "Address is required").max(300),
-  phone: z.string().trim().min(5, "Phone is required").max(30),
-  email: z.string().trim().email("Enter a valid email").max(120),
+  /** Address, phone and email are optional: leave them empty to keep the office generic. */
+  address: z.string().trim().max(300).default(""),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[\d\s()-]{5,30}$/, "Use digits with the country code, e.g. +91 80 1234 5678")
+    .or(z.literal(""))
+    .default(""),
+  email: z.string().trim().email("Enter a valid email").max(120).or(z.literal("")).default(""),
   timezone: z.string().trim().max(60).default(""),
-  /** Coordinates drive the pin on the contact map. */
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
+  /** Optional exact location. Without it the globe pin sits on the country and there's no map link. */
+  lat: z.preprocess(blankToUndefined, z.coerce.number().min(-90).max(90).optional()),
+  lng: z.preprocess(blankToUndefined, z.coerce.number().min(-180).max(180).optional()),
   isHeadquarters: z.boolean().default(false),
 });
 
@@ -92,14 +101,59 @@ export type Inquiry = {
   userAgent: string | null;
 };
 
-/** Google Maps link that drops a pin on the office's exact coordinates. */
+/** Google Maps link for the office's exact coordinates, or null when it has none. */
 export function mapsUrl(office: Pick<Office, "lat" | "lng">) {
+  if (office.lat === undefined || office.lng === undefined) return null;
   return `https://www.google.com/maps/search/?api=1&query=${office.lat},${office.lng}`;
 }
 
-/** The office's short code, falling back to the first three letters of the city. */
-export function officeCode(office: Pick<Office, "code" | "city">) {
-  return (office.code || office.city.replace(/[^A-Za-z]/g, "").slice(0, 3)).toUpperCase();
+/** Rough centre of a country, used for the globe pin when an office has no exact location. */
+const COUNTRY_CENTRE: Record<string, [number, number]> = {
+  IN: [21.0, 78.5],
+  AE: [24.4, 54.6],
+  SA: [24.0, 45.0],
+  QA: [25.3, 51.2],
+  OM: [21.5, 57.0],
+  BH: [26.0, 50.55],
+  KW: [29.3, 47.7],
+  US: [39.5, -98.5],
+  CA: [56.0, -96.0],
+  GB: [53.0, -1.5],
+  IE: [53.3, -8.0],
+  DE: [51.0, 10.0],
+  FR: [46.5, 2.5],
+  NL: [52.2, 5.5],
+  SG: [1.35, 103.8],
+  AU: [-25.0, 134.0],
+  NZ: [-41.0, 174.0],
+  ZA: [-29.0, 24.0],
+  JP: [36.0, 138.0],
+  MY: [4.0, 102.0],
+  LK: [7.8, 80.7],
+  NP: [28.2, 84.0],
+  BD: [23.7, 90.3],
+};
+
+/** Where the office sits on the globe: its exact location, else its country's centre. */
+export function officePoint(office: Pick<Office, "lat" | "lng" | "countryCode">): { lat: number; lng: number } | null {
+  if (office.lat !== undefined && office.lng !== undefined) return { lat: office.lat, lng: office.lng };
+  const c = COUNTRY_CENTRE[office.countryCode];
+  return c ? { lat: c[0], lng: c[1] } : null;
+}
+
+/** The office's headline: its city or area, else the country ("India"). */
+export function officeTitle(office: Pick<Office, "city" | "country">) {
+  return office.city || office.country;
+}
+
+/** "Bengaluru, India", or just "India" when there's no city. */
+export function officePlace(office: Pick<Office, "city" | "country">) {
+  return office.city ? `${office.city}, ${office.country}` : office.country;
+}
+
+/** The office's short code, falling back to the first three letters of the city, else the country code. */
+export function officeCode(office: Pick<Office, "code" | "city" | "countryCode">) {
+  return (office.code || office.city.replace(/[^A-Za-z]/g, "").slice(0, 3) || office.countryCode).toUpperCase();
 }
 
 /** "12.9716° N, 77.5946° E" */

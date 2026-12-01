@@ -11,6 +11,7 @@ import { aboutClip } from "@/lib/content/media";
 import { iconByName } from "@/lib/content/icon-registry";
 import { getPageContent } from "@/lib/server/page-content";
 import { getOffices } from "@/lib/server/store";
+import { officeTitle } from "@/lib/content/types";
 import { metadataFor } from "@/lib/server/seo";
 
 /** Title, description, keywords and sharing text come from Admin → About → SEO. */
@@ -87,9 +88,9 @@ export default async function AboutPage() {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {offices.map((o) => (
               <div key={o.id} className="rounded-2xl border border-gray-200/70 bg-surface p-6">
-                <p className="font-display text-xl font-semibold">{o.city}</p>
-                <p className="text-sm text-gray-500">{o.country}{o.label ? ` · ${o.label}` : ""}</p>
-                <p className="mt-3 text-sm text-gray-600">{o.address}</p>
+                <p className="font-display text-xl font-semibold">{officeTitle(o)}</p>
+                <p className="text-sm text-gray-500">{[o.city && o.country, o.label].filter(Boolean).join(" · ") || o.name}</p>
+                {o.address && <p className="mt-3 text-sm text-gray-600">{o.address}</p>}
               </div>
             ))}
           </div>

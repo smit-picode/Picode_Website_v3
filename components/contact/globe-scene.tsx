@@ -18,7 +18,8 @@ export type GlobePin = {
   label: string;
   lat: number;
   lng: number;
-  url: string;
+  /** Google Maps link; null when the office has no exact location (the pin isn't clickable). */
+  url: string | null;
   primary?: boolean;
 };
 
@@ -172,7 +173,9 @@ function MapPin({
     });
   });
 
-  const open = () => window.open(pin.url, "_blank", "noopener,noreferrer");
+  const open = () => {
+    if (pin.url) window.open(pin.url, "_blank", "noopener,noreferrer");
+  };
 
   return (
     <group>
@@ -191,8 +194,8 @@ function MapPin({
           onMouseLeave={() => onHover(null)}
           onFocus={() => onHover(pin.id)}
           onBlur={() => onHover(null)}
-          aria-label={`Open ${pin.label} office in Google Maps`}
-          className="group pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 cursor-pointer flex-col items-center outline-none"
+          aria-label={pin.url ? `Open ${pin.label} office in Google Maps` : `${pin.label} office`}
+          className={`group pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 flex-col ${pin.url ? "cursor-pointer" : "cursor-default"} items-center outline-none`}
         >
           <span
             className={`mb-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-display text-xs font-semibold shadow-[0_10px_24px_-12px_rgba(15,23,42,0.45)] transition-all duration-300 ${
