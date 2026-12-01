@@ -221,6 +221,7 @@ export function ContentForm({
   };
 
   const jump = (i: number) => {
+    setActive(i);
     setOpen((o) => ({ ...o, [i]: true }));
     window.setTimeout(() => sectionRefs.current[i]?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
   };

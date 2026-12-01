@@ -56,12 +56,42 @@ function pool() {
       // provider itself, so only a couple are free for the app. Keep every pool tiny (on Vercel
       // each server instance has its own) and hand idle connections back quickly.
       max: process.env.VERCEL ? 1 : 2,
-      idleTimeoutMillis: process.env.VERCEL ? 3_000 : 2_000,
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
+      // Names this app's connections, so they can be told apart in the database's activity list.
+      application_name: "picode-web",
       // Hosted Postgres (Neon, Supabase, RDS…) requires TLS; local doesn't.
       ssl: local || /sslmode=disable/.test(url) ? undefined : { rejectUnauthorized: false },
     });
+    const p = globalForDb.pgPool;
+    // An idle connection the server closed (e.g. a database restart) must only be dropped from the
+    // pool. Without this listener the "error" event would crash the whole app.
+    p.on("error", (error) => console.warn("[db] An idle database connection was closed:", error.message));
+    p.on("release", () => stayAwakeUntilIdleClosed());
   }
   return globalForDb.pgPool;
+}
+
+/*
+ * The database accepts only a handful of connections. On Vercel a server instance is paused as
+ * soon as it has answered, and a paused instance can't run the timer that closes its idle
+ * connection, so the connection stays open for minutes. A few such instances fill every slot and
+ * then every request fails ("remaining connection slots are reserved…").
+ */
+const IDLE_TIMEOUT_MS = process.env.VERCEL ? 3_000 : 2_000;
+
+/**
+ * On Vercel, keep the instance awake just long enough for the idle timer to close the connection
+ * (what Vercel's own `attachDatabasePool` helper does). Does nothing anywhere else.
+ */
+function stayAwakeUntilIdleClosed() {
+  if (!process.env.VERCEL) return;
+  try {
+    type RequestContext = { get?: () => { waitUntil?: (p: Promise<unknown>) => void } | undefined };
+    const ctx = (globalThis as unknown as Record<symbol, RequestContext | undefined>)[Symbol.for("@vercel/request-context")]?.get?.();
+    ctx?.waitUntil?.(new Promise((r) => setTimeout(r, IDLE_TIMEOUT_MS + 300)));
+  } catch {
+    /* not available on this host */
+  }
 }
 
 /** Postgres "too many connections" (53300): a slot usually frees up within a second, so wait and retry. */
