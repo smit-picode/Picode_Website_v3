@@ -29,11 +29,16 @@ const SAMPLE = new Date(2026, 10, 19, 14, 5);
 
 export function SiteSettings({ preferences, smtp, mailStatus }: { preferences: Preferences; smtp: SmtpView | null; mailStatus: MailStatus }) {
   return (
+    // Two independent columns so a short card doesn't leave a gap beside a tall one.
     <div className="grid items-start gap-6 xl:grid-cols-2">
-      <FormatsCard preferences={preferences} />
-      <EmailCard smtp={smtp} status={mailStatus} />
-      <ExportCard />
-      <ImportCard />
+      <div className="grid gap-6">
+        <FormatsCard preferences={preferences} />
+        <ExportCard />
+      </div>
+      <div className="grid gap-6">
+        <EmailCard smtp={smtp} status={mailStatus} />
+        <ImportCard />
+      </div>
     </div>
   );
 }
