@@ -248,7 +248,7 @@ export async function moveCaseStudy(id: string, direction: -1 | 1) {
 /** Every uploaded file still referenced by content (used to clean up orphans). */
 export async function referencedMedia(): Promise<Set<string>> {
   const studies = await readCaseStudies();
-  return new Set(studies.flatMap((c) => [c.logo, c.desktopImage, c.mobileImage]).filter(Boolean));
+  return new Set(studies.flatMap((c) => [c.logo, c.desktopImage, c.mobileImage, c.showcaseImage, ...(c.screens ?? []).map((s) => s.src)]).filter(Boolean));
 }
 
 /* ------------------------ Export / import -------------------------- */

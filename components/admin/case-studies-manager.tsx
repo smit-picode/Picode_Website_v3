@@ -8,6 +8,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   ExternalLink,
   Eye,
@@ -29,7 +31,7 @@ import { SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { DeviceStage, ProjectMark } from "@/components/case-studies/devices";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import type { CaseStudy, PreviewKind } from "@/lib/content/types";
+import { legacyFromScreens, MAX_SCREENS, screensOf, type CaseStudy, type PreviewKind, type ScreenAs } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -49,6 +51,8 @@ const EMPTY: CaseStudy = {
   logo: "",
   desktopImage: "",
   mobileImage: "",
+  showcaseImage: "",
+  screens: [],
   published: true,
   order: 0,
   location: "",
@@ -225,9 +229,12 @@ function IconButton({
 /* Editor                                                               */
 /* ------------------------------------------------------------------ */
 
-type ImageKey = "logo" | "desktopImage" | "mobileImage";
+/** One image in the editor: a saved file and/or a new upload (shown via an object URL). */
+type Shot = { id: string; src: string; saved: string; as: ScreenAs };
+let shotSeq = 0;
+const newShotId = () => `shot-${++shotSeq}`;
 
-function readDraft(form: HTMLFormElement, base: CaseStudy, images: Record<ImageKey, string>): CaseStudy {
+function readDraft(form: HTMLFormElement, base: CaseStudy, logo: string, shots: Shot[]): CaseStudy {
   const fd = new FormData(form);
   const t = (k: string) => String(fd.get(k) ?? "");
   return {
@@ -241,7 +248,6 @@ function readDraft(form: HTMLFormElement, base: CaseStudy, images: Record<ImageK
       .map((i) => ({ title: t(`service${i}Title`), description: t(`service${i}Description`) }))
       .filter((s) => s.title || s.description),
     accent: /^#[0-9a-f]{6}$/i.test(t("accent")) ? t("accent") : base.accent,
-    preview: (t("preview") || "both") as PreviewKind,
     url: t("url"),
     location: t("location"),
     challenge: t("challenge"),
@@ -251,7 +257,13 @@ function readDraft(form: HTMLFormElement, base: CaseStudy, images: Record<ImageK
       .filter((f) => f.value || f.label),
     stack: t("stack").split(",").map((v) => v.trim()).filter(Boolean),
     features: t("features").split(",").map((v) => v.trim()).filter(Boolean),
-    ...images,
+    logo,
+    // The live preview shows uploads straight away (object URLs), before they're saved.
+    screens: shots.filter((s) => s.src).map((s) => ({ src: s.src, as: s.as })),
+    ...legacyFromScreens(
+      shots.filter((s) => s.src).map((s) => ({ src: s.src, as: s.as })),
+      (t("preview") || "both") as PreviewKind,
+    ),
   };
 }
 
@@ -263,18 +275,30 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
 
   const [accent, setAccent] = useState(base.accent);
   const [serviceCount, setServiceCount] = useState(Math.max(1, base.services.length));
-  const [images, setImages] = useState<Record<ImageKey, string>>({
-    logo: base.logo,
-    desktopImage: base.desktopImage,
-    mobileImage: base.mobileImage,
-  });
+  const [logo, setLogo] = useState(base.logo);
+  const [logoRemoved, setLogoRemoved] = useState(false);
+  const logoInput = useRef<HTMLInputElement>(null);
+  // The project's images, in order, each with how it's shown.
+  const [shots, setShots] = useState<Shot[]>(() => screensOf(base).map((s) => ({ id: newShotId(), src: s.src, saved: s.src, as: s.as })));
+  // "Devices shown" only matters while there are no images (it picks the generated mock-ups).
+  const [preview, setPreview] = useState<PreviewKind>(base.preview);
   const [draft, setDraft] = useState<CaseStudy>(base);
+  const updateShot = (id: string, patch: Partial<Shot>) => setShots((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  const moveShot = (id: string, by: -1 | 1) =>
+    setShots((list) => {
+      const i = list.findIndex((s) => s.id === id);
+      const j = i + by;
+      if (i < 0 || j < 0 || j >= list.length) return list;
+      const next = [...list];
+      [next[i], next[j]] = [next[j]!, next[i]!];
+      return next;
+    });
 
   const refresh = () => {
-    if (formRef.current) setDraft(readDraft(formRef.current, base, images));
+    if (formRef.current) setDraft(readDraft(formRef.current, base, logo, shots));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(refresh, [images, accent, serviceCount]);
+  useEffect(refresh, [logo, shots, accent, serviceCount, preview]);
 
   // Bring the editor into view (it opens above the list, often off-screen).
   useEffect(() => {
@@ -483,16 +507,24 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
               <label htmlFor="preview" className="block font-display text-sm font-semibold text-gray-800">
                 Devices shown
               </label>
-              <select
-                id="preview"
-                name="preview"
-                defaultValue={base.preview}
-                className="block h-12 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-[0.9375rem] text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="both">Website + phone</option>
-                <option value="web">Website only</option>
-                <option value="mobile">Phones only</option>
-              </select>
+              {shots.some((s) => s.src) ? (
+                <p className="flex h-12 items-center rounded-xl border border-dashed border-gray-200 px-3 text-sm text-gray-500">
+                  Set by your images below
+                </p>
+              ) : (
+                <select
+                  id="preview"
+                  name="preview"
+                  value={preview}
+                  onChange={(ev) => setPreview(ev.target.value as PreviewKind)}
+                  className="block h-12 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-[0.9375rem] text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="both">Website + phone (sample screens)</option>
+                  <option value="web">Website only (sample screen)</option>
+                  <option value="mobile">Phones only (sample screens)</option>
+                </select>
+              )}
+              {shots.some((s) => s.src) && <input type="hidden" name="preview" value={preview} />}
             </div>
             <Input
               name="url"
@@ -514,30 +546,62 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
             </label>
           </fieldset>
 
-          <fieldset className="grid gap-4 sm:grid-cols-3">
+          <fieldset className="space-y-4">
             <legend className="mb-4 font-display text-xs font-semibold uppercase tracking-[0.14em] text-gray-400">Images</legend>
-            <ImageField
-              field="desktopImage"
-              label="Website screenshot"
-              hint="Full-page, 1440px+ wide. Taller images scroll in the browser frame."
-              current={images.desktopImage}
-              onChange={(v) => setImages((m) => ({ ...m, desktopImage: v }))}
-            />
-            <ImageField
-              field="mobileImage"
-              label="App screenshot"
-              hint="Phone screen, ~1170×2532 or taller."
-              current={images.mobileImage}
-              onChange={(v) => setImages((m) => ({ ...m, mobileImage: v }))}
-            />
-            <ImageField
-              field="logo"
-              label="Logo"
-              hint="Transparent PNG/WebP, wide format."
-              current={images.logo}
-              onChange={(v) => setImages((m) => ({ ...m, logo: v }))}
-              contain
-            />
+            <p className="-mt-2 text-xs text-gray-500">
+              Add up to {MAX_SCREENS} images and choose how each one is shown: in a <strong>browser</strong> window, in a{" "}
+              <strong>phone</strong> frame, or <strong>as it is</strong> (a finished mock-up). The first image leads; the home page
+              shows a browser with up to two phones, up to three phones, or your own image.
+            </p>
+            <input type="hidden" name="screenCount" value={shots.length} />
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shots.map((shot, i) => (
+                <ScreenField
+                  key={shot.id}
+                  index={i}
+                  count={shots.length}
+                  shot={shot}
+                  onChange={(patch) => updateShot(shot.id, patch)}
+                  onMove={(by) => moveShot(shot.id, by)}
+                  onRemove={() => setShots((list) => list.filter((s) => s.id !== shot.id))}
+                />
+              ))}
+              {shots.length < MAX_SCREENS && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShots((list) => [
+                      ...list,
+                      // Suggest the next display: a browser first, then phones.
+                      { id: newShotId(), src: "", saved: "", as: list.some((s) => s.as === "browser") || preview === "mobile" ? "phone" : "browser" },
+                    ])
+                  }
+                  className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 text-xs font-medium text-gray-500 transition-colors hover:border-primary/50 hover:bg-primary/[0.04] hover:text-gray-800"
+                >
+                  <ImagePlus className="size-6" aria-hidden />
+                  Add image
+                </button>
+              )}
+            </div>
+            <div className="max-w-xs">
+              <ImageField
+                field="logo"
+                label="Logo"
+                hint="Transparent PNG/WebP, wide format."
+                current={logo}
+                inputRef={logoInput}
+                removed={logoRemoved}
+                onPick={(v) => {
+                  setLogoRemoved(false);
+                  setLogo(v);
+                }}
+                onRemove={() => {
+                  setLogoRemoved(true);
+                  setLogo("");
+                }}
+                contain
+              />
+            </div>
           </fieldset>
         </div>
 
@@ -592,90 +656,218 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
   );
 }
 
+const SHOW_AS: { value: ScreenAs; label: string; hint: string }[] = [
+  { value: "browser", label: "Browser", hint: "Inside a browser window. Full-page, 1440px+ wide; taller images scroll." },
+  { value: "phone", label: "Phone", hint: "Inside a phone frame. Phone screen, ~1170×2532 or taller; taller images scroll." },
+  { value: "image", label: "As it is", hint: "Exactly as uploaded, no frame. Best: a finished mock-up on a transparent PNG/WebP." },
+];
+
+/** Reads a picked file: checks the size and returns a preview URL (freed when the editor closes). */
+function usePicker() {
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const [error, setError] = useState<string | null>(null);
+  const pick = (ev: ChangeEvent<HTMLInputElement>): string | null => {
+    const file = ev.target.files?.[0];
+    setError(null);
+    if (!file) return null;
+    if (file.size > MAX_BYTES) {
+      setError("Max 8 MB.");
+      ev.target.value = "";
+      return null;
+    }
+    const url = URL.createObjectURL(file);
+    urls.current.push(url);
+    return url;
+  };
+  return { pick, error };
+}
+
+/** The picture area of an upload box: the image (with Replace / Remove on hover) or an Upload button. */
+function UploadBox({
+  current,
+  label,
+  contain,
+  onBrowse,
+  onRemove,
+  extra,
+}: {
+  current: string;
+  label: string;
+  contain?: boolean;
+  onBrowse: () => void;
+  onRemove: () => void;
+  extra?: React.ReactNode;
+}) {
+  return (
+    <div className="group relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50">
+      {current ? (
+        <img src={current} alt="" className={cn("size-full", contain ? "object-contain p-4" : "object-cover object-top")} />
+      ) : (
+        <button type="button" onClick={onBrowse} className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-800">
+          <ImagePlus className="size-6" aria-hidden />
+          Upload
+        </button>
+      )}
+      {extra}
+      {current && (
+        <div className="absolute inset-x-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          <button type="button" onClick={onBrowse} className="flex-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-gray-900 shadow">
+            Replace
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${label.toLowerCase()}`}
+            className="rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-danger shadow"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One image of the project: upload, how it's shown, order and remove. Posts as screen<i>File / Saved / As. */
+function ScreenField({
+  index,
+  count,
+  shot,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  index: number;
+  count: number;
+  shot: Shot;
+  onChange: (patch: Partial<Shot>) => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const { pick, error } = usePicker();
+  const meta = SHOW_AS.find((o) => o.value === shot.as)!;
+  const label = `Image ${index + 1}`;
+
+  // A new box opens the file picker straight away.
+  useEffect(() => {
+    if (!shot.src && !shot.saved) input.current?.click();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-display text-sm font-semibold text-gray-800">
+          {label}
+          {index === 0 && <span className="ml-1.5 text-xs font-medium text-gray-400">(leads)</span>}
+        </p>
+        <div className="flex items-center gap-0.5 text-gray-400">
+          <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move ${label.toLowerCase()} earlier`} className="rounded-md p-1 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-30">
+            <ArrowLeft className="size-3.5" />
+          </button>
+          <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Move ${label.toLowerCase()} later`} className="rounded-md p-1 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-30">
+            <ArrowRight className="size-3.5" />
+          </button>
+        </div>
+      </div>
+      <UploadBox
+        current={shot.src}
+        label={label}
+        contain={shot.as === "image"}
+        onBrowse={() => input.current?.click()}
+        onRemove={onRemove}
+      />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+        <span className="whitespace-nowrap text-xs font-medium text-gray-500">Show as</span>
+        <div role="radiogroup" aria-label={`Show ${label.toLowerCase()} as`} className="inline-flex rounded-full border border-gray-200 bg-gray-50 p-0.5">
+          {SHOW_AS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={shot.as === o.value}
+              onClick={() => onChange({ as: o.value })}
+              className={cn(
+                "whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
+                shot.as === o.value ? "bg-surface text-gray-900 shadow-sm ring-1 ring-gray-200" : "text-gray-500 hover:text-gray-900",
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        name={`screen${index}File`}
+        accept={ACCEPT}
+        onChange={(ev) => {
+          const url = pick(ev);
+          if (url) onChange({ src: url });
+          // Nothing chosen for a brand-new box: drop it again.
+          else if (!shot.src && !shot.saved && !ev.target.files?.length) onRemove();
+        }}
+        className="sr-only"
+        tabIndex={-1}
+      />
+      <input type="hidden" name={`screen${index}Saved`} value={shot.saved} />
+      <input type="hidden" name={`screen${index}As`} value={shot.as} />
+      <p className={cn("text-xs", error ? "font-medium text-danger" : "text-gray-500")}>{error ?? meta.hint}</p>
+    </div>
+  );
+}
+
+/** The logo upload. */
 function ImageField({
   field,
   label,
   hint,
   current,
-  onChange,
+  inputRef,
+  removed,
+  onPick,
+  onRemove,
   contain,
 }: {
-  field: ImageKey;
+  field: "logo";
   label: string;
   hint: string;
   current: string;
-  onChange: (src: string) => void;
+  inputRef: React.RefObject<HTMLInputElement>;
+  removed: boolean;
+  onPick: (src: string) => void;
+  onRemove: () => void;
   contain?: boolean;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [removed, setRemoved] = useState(false);
-  const objectUrl = useRef<string | null>(null);
-
-  useEffect(() => () => void (objectUrl.current && URL.revokeObjectURL(objectUrl.current)), []);
-
-  const pick = (ev: ChangeEvent<HTMLInputElement>) => {
-    const file = ev.target.files?.[0];
-    setError(null);
-    if (!file) return;
-    if (file.size > MAX_BYTES) {
-      setError("Max 8 MB.");
-      ev.target.value = "";
-      return;
-    }
-    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    objectUrl.current = URL.createObjectURL(file);
-    setRemoved(false);
-    onChange(objectUrl.current);
-  };
-
-  const remove = () => {
-    if (inputRef.current) inputRef.current.value = "";
-    setRemoved(true);
-    onChange("");
-  };
-
+  const { pick, error } = usePicker();
   return (
     <div className="space-y-1.5">
       <p className="font-display text-sm font-semibold text-gray-800">{label}</p>
-      <div className="group relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50">
-        {current ? (
-          <img
-            src={current}
-            alt=""
-            className={cn("size-full", contain ? "object-contain p-4" : "object-cover object-top")}
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-800"
-          >
-            <ImagePlus className="size-6" aria-hidden />
-            Upload
-          </button>
-        )}
-        {current && (
-          <div className="absolute inset-x-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="flex-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-gray-900 shadow"
-            >
-              Replace
-            </button>
-            <button
-              type="button"
-              onClick={remove}
-              aria-label={`Remove ${label.toLowerCase()}`}
-              className="rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-danger shadow"
-            >
-              <Trash2 className="size-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
-      <input ref={inputRef} type="file" name={`${field}File`} accept={ACCEPT} onChange={pick} className="sr-only" tabIndex={-1} />
+      <UploadBox
+        current={current}
+        label={label}
+        contain={contain}
+        onBrowse={() => inputRef.current?.click()}
+        onRemove={() => {
+          if (inputRef.current) inputRef.current.value = "";
+          onRemove();
+        }}
+      />
+      <input
+        ref={inputRef}
+        type="file"
+        name={`${field}File`}
+        accept={ACCEPT}
+        onChange={(ev) => {
+          const url = pick(ev);
+          if (url) onPick(url);
+        }}
+        className="sr-only"
+        tabIndex={-1}
+      />
       <input type="hidden" name={`${field}Remove`} value={removed ? "1" : ""} />
       <p className={cn("text-xs", error ? "font-medium text-danger" : "text-gray-500")}>{error ?? hint}</p>
     </div>

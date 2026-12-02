@@ -13,7 +13,7 @@ import {
 } from "framer-motion";
 import { ArrowDown, ArrowUpRight, Plus } from "lucide-react";
 import { CaseFileButton, hasCaseFile } from "@/components/case-studies/case-file";
-import { BrowserFrame, PhoneFrame, ProjectMark } from "@/components/case-studies/devices";
+import { DeviceStage, ProjectMark } from "@/components/case-studies/devices";
 import { ScrollHint, useAutoplay, useWheelSteps } from "@/components/motion/autoplay";
 import { Accent } from "@/components/ui/accent";
 import { Container, Eyebrow } from "@/components/ui/container";
@@ -53,6 +53,8 @@ const NEXT_UP: CaseStudy = {
   logo: "",
   desktopImage: "",
   mobileImage: "",
+  showcaseImage: "",
+  screens: [],
   published: true,
   order: 9999,
   location: "",
@@ -259,6 +261,10 @@ const NOTES: Record<PreviewKind, [Note, Note]> = {
     { chip: [83, 10], from: [83, 18], to: [64, 24] },
     { chip: [83, 60], from: [83, 68], to: [66, 56] },
   ],
+  image: [
+    { chip: [70, -8], from: [74, 6], to: [56, 26] },
+    { chip: [-6, 80], from: [10, 82], to: [30, 66] },
+  ],
 };
 
 function Stage({
@@ -433,41 +439,16 @@ function StageCopy({ study, lightAccent }: { study: CaseStudy; lightAccent: stri
 
 /** Browser + phone (or two phones) inside a 16:12 box; screens scroll with the stage. */
 function DeviceBox({ study, local }: { study: CaseStudy; local: MotionValue<number> }) {
-  const webScroll = useTransform(local, [-0.25, 0.4], [0, 1]);
-  const phoneScroll = useTransform(local, [-0.25, 0.4], [0, 0.6]);
+  // Screens rest at the top while the project is shown (local = -PAD/2), scroll down as the
+  // visitor moves on, and finish before the next project's wipe starts (local 0.5), which
+  // then opens at its own top.
+  const webScroll = useTransform(local, [-PAD / 2, 0.5], [0, 1]);
+  const phoneScroll = useTransform(local, [-PAD / 2, 0.5], [0, 0.6]);
   const phoneY = useTransform(local, [-0.6, 0.6], [50, -40]);
   const backY = useTransform(local, [-0.6, 0.6], [20, -15]);
-  const web = study.preview !== "mobile";
-  const phone = study.preview !== "web";
-
   if (study.id === NEXT_ID) return <BlueprintDevices phoneY={phoneY} />;
-
   return (
-    <div className="relative aspect-[16/12] w-full [transform-style:preserve-3d]">
-      {study.preview === "mobile" ? (
-        <>
-          <motion.div className="absolute left-[12%] top-[8%] w-[31%] -rotate-[6deg]" style={{ y: backY }}>
-            <PhoneFrame study={study} progress={phoneScroll} variant={1} />
-          </motion.div>
-          <motion.div className="absolute left-[45%] top-[2%] w-[34%] rotate-[3deg]" style={{ y: phoneY }}>
-            <PhoneFrame study={study} progress={phoneScroll} />
-          </motion.div>
-        </>
-      ) : (
-        <>
-          {web && (
-            <div className={cn("absolute top-[6%]", phone ? "left-0 w-[84%]" : "inset-x-0")}>
-              <BrowserFrame study={study} progress={webScroll} className="!border-white/20" />
-            </div>
-          )}
-          {phone && (
-            <motion.div className="absolute bottom-[1%] right-0 w-[27%]" style={{ y: phoneY }}>
-              <PhoneFrame study={study} progress={phoneScroll} />
-            </motion.div>
-          )}
-        </>
-      )}
-    </div>
+    <DeviceStage study={study} web={webScroll} phone={phoneScroll} frontY={phoneY} backY={backY} browserClassName="!border-white/20" />
   );
 }
 

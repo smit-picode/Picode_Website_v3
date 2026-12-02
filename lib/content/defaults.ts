@@ -48,13 +48,15 @@ export const defaultSettings: SiteSettings = {
 };
 
 const study = (
-  s: Omit<CaseStudy, "logo" | "desktopImage" | "mobileImage" | "url" | "published" | "facts" | "stack" | "features"> &
+  s: Omit<CaseStudy, "logo" | "desktopImage" | "mobileImage" | "showcaseImage" | "screens" | "url" | "published" | "facts" | "stack" | "features"> &
     Partial<Pick<CaseStudy, "url" | "facts" | "stack" | "features">>,
 ): CaseStudy => ({
   url: "",
   logo: "",
   desktopImage: "",
   mobileImage: "",
+  showcaseImage: "",
+  screens: [],
   published: true,
   facts: [],
   stack: [],

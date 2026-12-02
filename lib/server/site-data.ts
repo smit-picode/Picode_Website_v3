@@ -92,7 +92,7 @@ export async function buildExport(sections: Section[], withFiles: boolean): Prom
     out.files = {};
     if (want.has("caseStudies")) {
       const names = new Set(
-        store.caseStudies.flatMap((c) => [c.logo, c.desktopImage, c.mobileImage]).filter(Boolean).map((p) => path.basename(p)),
+        store.caseStudies.flatMap((c) => [c.logo, c.desktopImage, c.mobileImage, c.showcaseImage, ...(c.screens ?? []).map((s) => s.src)]).filter(Boolean).map((p) => path.basename(p)),
       );
       out.files.uploads = {};
       for (const name of names) {

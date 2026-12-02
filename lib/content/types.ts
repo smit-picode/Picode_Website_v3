@@ -165,7 +165,8 @@ export function formatCoords(lat: number, lng: number) {
 /* ---------------------------- Case studies --------------------------- */
 
 /** Which device mock-ups the showcase renders for a project. */
-export const previewKinds = ["both", "web", "mobile"] as const;
+/** "image" = the admin's own finished image (a mock-up or graphic), shown as-is without device frames. */
+export const previewKinds = ["both", "web", "mobile", "image"] as const;
 export type PreviewKind = (typeof previewKinds)[number];
 
 /** Uploaded images are served from /api/media/<file>; empty = use the generated preview. */
@@ -186,6 +187,16 @@ export const caseStudyFactSchema = z.object({
   value: z.string().trim().min(1, "Add a value").max(16),
   label: z.string().trim().min(1, "Add a label").max(40),
 });
+
+/** How an image is displayed: in a browser window, in a phone frame, or as it is. */
+export const SCREEN_AS = ["browser", "phone", "image"] as const;
+export type ScreenAs = (typeof SCREEN_AS)[number];
+export const MAX_SCREENS = 6;
+const screenSchema = z.object({
+  src: z.string().trim().min(1).max(200).refine((v) => MEDIA_PATH_RE.test(v), "Invalid image path"),
+  as: z.enum(SCREEN_AS),
+});
+export type Screen = z.infer<typeof screenSchema>;
 
 export const caseStudySchema = z.object({
   id: z.string().min(1),
@@ -211,6 +222,13 @@ export const caseStudySchema = z.object({
   logo: mediaPath,
   desktopImage: mediaPath,
   mobileImage: mediaPath,
+  /** Shown as-is when "Devices shown" is "image" (e.g. phones on a transparent background). */
+  showcaseImage: mediaPath,
+  /**
+   * The project's images, in order, each with how it's displayed. When set, these drive the
+   * stage (the three single-image fields above are kept in sync for older code and exports).
+   */
+  screens: z.array(screenSchema).max(MAX_SCREENS, `Up to ${MAX_SCREENS} images`).default([]),
   published: z.boolean().default(true),
   order: z.number().int().default(0),
 
@@ -234,5 +252,35 @@ export type CaseStudyFact = z.infer<typeof caseStudyFactSchema>;
 
 /** Fills fields added after a record was saved, so older data keeps working. */
 export function withCaseStudyDefaults(c: CaseStudy): CaseStudy {
-  return { ...c, location: c.location ?? "", challenge: c.challenge ?? "", outcome: c.outcome ?? "", facts: c.facts ?? [], stack: c.stack ?? [], features: c.features ?? [] };
+  return {
+    ...c,
+    showcaseImage: c.showcaseImage ?? "",
+    screens: c.screens ?? [],
+    location: c.location ?? "",
+    challenge: c.challenge ?? "",
+    outcome: c.outcome ?? "",
+    facts: c.facts ?? [],
+    stack: c.stack ?? [],
+    features: c.features ?? [],
+  };
+}
+
+/** The project's images: its image list, or (older records) the single website / app / own image. */
+export function screensOf(c: Pick<CaseStudy, "screens" | "desktopImage" | "mobileImage" | "showcaseImage" | "preview">): Screen[] {
+  if (c.screens?.length) return c.screens;
+  const out: Screen[] = [];
+  if (c.preview === "image" && c.showcaseImage) out.push({ src: c.showcaseImage, as: "image" });
+  if (c.preview !== "mobile" && c.preview !== "image" && c.desktopImage) out.push({ src: c.desktopImage, as: "browser" });
+  if (c.preview !== "web" && c.preview !== "image" && c.mobileImage) out.push({ src: c.mobileImage, as: "phone" });
+  return out;
+}
+
+/** The single-image fields and "Devices shown" that match an image list. */
+export function legacyFromScreens(screens: Screen[], fallback: PreviewKind) {
+  const first = (as: ScreenAs) => screens.find((s) => s.as === as)?.src ?? "";
+  const b = first("browser");
+  const p = first("phone");
+  const i = first("image");
+  const preview: PreviewKind = !screens.length ? fallback : screens[0]!.as === "image" || (!b && !p) ? "image" : b && p ? "both" : b ? "web" : "mobile";
+  return { desktopImage: b, mobileImage: p, showcaseImage: i, preview };
 }

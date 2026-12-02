@@ -4,7 +4,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { motion, type MotionValue } from "framer-motion";
-import type { CaseStudy } from "@/lib/content/types";
+import { screensOf, type CaseStudy } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 type Scroll = MotionValue<number> | number;
@@ -13,11 +13,16 @@ type Scroll = MotionValue<number> | number;
  * Screen content that can "scroll": `--p` (0–1) moves a tall screenshot from its
  * top to its bottom inside the fixed-size viewport (container-type: size → cqh).
  */
+/**
+ * Scrolls a tall screenshot inside its frame. progress 0 = top; 1 = scrolled down by at most
+ * 1.2 screens (or to the bottom of a shorter image), so long pages glide slowly instead of
+ * racing to the footer.
+ */
 function Scroller({ progress, children }: { progress: Scroll; children: ReactNode }) {
   return (
     <motion.div
       className="absolute inset-x-0 top-0 will-change-transform"
-      style={{ "--p": progress, transform: "translateY(calc(var(--p) * (100cqh - 100%)))" } as never}
+      style={{ "--p": progress, transform: "translateY(calc(var(--p) * max(100cqh - 100%, -120cqh)))" } as never}
     >
       {children}
     </motion.div>
@@ -68,14 +73,18 @@ export function ProjectMark({
 
 export function BrowserFrame({
   study,
+  src,
   progress = 0,
   className,
 }: {
   study: CaseStudy;
+  /** The screenshot to show; defaults to the study's website screenshot, "" = generated mock-up. */
+  src?: string;
   progress?: Scroll;
   className?: string;
 }) {
   const host = hostOf(study);
+  const image = src ?? study.desktopImage;
   return (
     <div
       className={cn(
@@ -94,8 +103,8 @@ export function BrowserFrame({
       </div>
       <div className="relative aspect-[16/10] overflow-hidden bg-white [container-type:size]">
         <Scroller progress={progress}>
-          {study.desktopImage ? (
-            <img src={study.desktopImage} alt={`${study.name} website`} className="block w-full" draggable={false} />
+          {image ? (
+            <img src={image} alt={`${study.name} website`} className="block w-full" draggable={false} />
           ) : (
             <MockWebsite study={study} />
           )}
@@ -277,11 +286,14 @@ function MockWebsite({ study }: { study: CaseStudy }) {
 
 export function PhoneFrame({
   study,
+  src,
   progress = 0,
   variant = 0,
   className,
 }: {
   study: CaseStudy;
+  /** The screenshot to show; defaults to the study's app screenshot, "" = generated mock-up. */
+  src?: string;
   progress?: Scroll;
   /** Alternate generated screen (used for the second phone). */
   variant?: 0 | 1;
@@ -296,8 +308,8 @@ export function PhoneFrame({
     >
       <div className="relative aspect-[9/19.5] overflow-hidden rounded-[17.3%/8%] bg-white [container-type:size]">
         <Scroller progress={progress}>
-          {study.mobileImage ? (
-            <img src={study.mobileImage} alt={`${study.name} app`} className="block w-full" draggable={false} />
+          {(src ?? study.mobileImage) ? (
+            <img src={src ?? study.mobileImage} alt={`${study.name} app`} className="block w-full" draggable={false} />
           ) : (
             <MockApp study={study} variant={variant} />
           )}
@@ -440,41 +452,128 @@ function MockApp({ study, variant }: { study: CaseStudy; variant: 0 | 1 }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Own image                                                            */
+/* ------------------------------------------------------------------ */
+
+/** The admin's own finished image (mock-up, graphic…), fitted into the device area as-is. */
+export function ShowcaseImage({ name, src, className }: { name: string; src: string; className?: string }) {
+  return (
+    <img
+      src={src}
+      alt={`${name} preview`}
+      draggable={false}
+      className={cn("absolute inset-0 size-full object-contain drop-shadow-[0_40px_50px_rgba(15,23,42,0.35)]", className)}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Composition                                                          */
 /* ------------------------------------------------------------------ */
 
-/** Browser + phone (or two phones) arranged like a product shot. */
+type Y = MotionValue<number> | number;
+
+/**
+ * The project's images arranged like a product shot (16:12 box). Each image is shown as the
+ * admin chose: in a browser window, in a phone frame, or as it is.
+ *  - own image first (or only own images): that image, unframed
+ *  - phones only: two phones (one image is shown on both), or three side by side
+ *  - browser + phones: the browser with one or two phones in front
+ *  - browsers only: one browser, or two layered
+ * Without images, "Devices shown" picks generated mock-ups in the project's colours.
+ */
 export function DeviceStage({
   study,
   web = 0,
   phone = 0,
+  frontY = 0,
+  backY = 0,
+  browserClassName,
   className,
 }: {
   study: CaseStudy;
   /** Scroll position of the website / app screens (0–1). */
   web?: Scroll;
   phone?: Scroll;
+  /** Parallax offsets for the front and back devices (the home-page stage moves them on scroll). */
+  frontY?: Y;
+  backY?: Y;
+  browserClassName?: string;
   className?: string;
 }) {
-  if (study.preview === "mobile") {
+  const shots = screensOf(study);
+  const box = cn("relative mx-auto aspect-[16/12] w-full [transform-style:preserve-3d]", className);
+
+  const own = shots.filter((s) => s.as === "image");
+  if (own.length && (shots[0]!.as === "image" || own.length === shots.length)) {
     return (
-      <div className={cn("relative mx-auto aspect-[16/12] w-full", className)}>
-        <PhoneFrame study={study} progress={phone} variant={1} className="absolute left-[14%] top-[8%] w-[30%] -rotate-[5deg] opacity-95" />
-        <PhoneFrame study={study} progress={phone} className="absolute left-[44%] top-[2%] w-[34%] rotate-[3deg]" />
+      <motion.div className={box} style={{ y: frontY }}>
+        <ShowcaseImage name={study.name} src={own[0]!.src} />
+      </motion.div>
+    );
+  }
+
+  // Image sources per device ("" = generated mock-up when there are no images at all).
+  let browsers = shots.filter((s) => s.as === "browser").map((s) => s.src);
+  let phones = shots.filter((s) => s.as === "phone").map((s) => s.src);
+  if (!shots.length) {
+    browsers = study.preview === "mobile" ? [] : [""];
+    phones = study.preview === "web" ? [] : [""];
+  }
+
+  // A plain render helper (not a component), so re-renders don't remount the screenshots.
+  const phoneAt = (src: string, at: string, y: Y, variant: 0 | 1 = 0) => (
+    <motion.div className={cn("absolute", at)} style={{ y }}>
+      <PhoneFrame study={study} src={src} progress={phone} variant={variant} />
+    </motion.div>
+  );
+
+  if (!browsers.length) {
+    if (phones.length >= 3) {
+      return (
+        <div className={box}>
+          {phoneAt(phones[1]!, "left-[3%] top-[12%] w-[29%] -rotate-[7deg]", backY, 1)}
+          {phoneAt(phones[2]!, "right-[3%] top-[12%] w-[29%] rotate-[7deg]", backY)}
+          {phoneAt(phones[0]!, "left-[34%] top-[2%] w-[32%] z-10", frontY)}
+        </div>
+      );
+    }
+    return (
+      <div className={box}>
+        {phoneAt(phones[1] ?? phones[0] ?? "", "left-[12%] top-[8%] w-[31%] -rotate-[6deg] opacity-95", backY, 1)}
+        {phoneAt(phones[0] ?? "", "left-[45%] top-[2%] w-[34%] rotate-[3deg]", frontY)}
       </div>
     );
   }
-  if (study.preview === "web") {
+
+  if (!phones.length) {
     return (
-      <div className={cn("relative mx-auto aspect-[16/12] w-full", className)}>
-        <BrowserFrame study={study} progress={web} className="absolute inset-x-0 top-[8%]" />
+      <div className={box}>
+        {browsers.length >= 2 ? (
+          <>
+            <motion.div className="absolute right-0 top-0 w-[82%] opacity-90" style={{ y: backY }}>
+              <BrowserFrame study={study} src={browsers[1]} progress={web} className={browserClassName} />
+            </motion.div>
+            <div className="absolute left-0 top-[14%] w-[82%]">
+              <BrowserFrame study={study} src={browsers[0]} progress={web} className={browserClassName} />
+            </div>
+          </>
+        ) : (
+          <div className="absolute inset-x-0 top-[6%]">
+            <BrowserFrame study={study} src={browsers[0]} progress={web} className={browserClassName} />
+          </div>
+        )}
       </div>
     );
   }
+
   return (
-    <div className={cn("relative mx-auto aspect-[16/12] w-full", className)}>
-      <BrowserFrame study={study} progress={web} className="absolute left-0 top-[6%] w-[84%]" />
-      <PhoneFrame study={study} progress={phone} className="absolute bottom-[2%] right-0 w-[27%]" />
+    <div className={box}>
+      <div className="absolute left-0 top-[6%] w-[84%]">
+        <BrowserFrame study={study} src={browsers[0]} progress={web} className={browserClassName} />
+      </div>
+      {phones.length >= 2 && phoneAt(phones[1]!, "bottom-[4%] right-[21%] w-[24%] -rotate-[5deg]", backY, 1)}
+      {phoneAt(phones[0]!, "bottom-[1%] right-0 w-[27%]", frontY)}
     </div>
   );
 }

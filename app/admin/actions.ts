@@ -4,6 +4,14 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import {
+  legacyFromScreens,
+  MAX_SCREENS,
+  previewKinds,
+  SCREEN_AS,
+  type PreviewKind,
+  type Screen,
+} from "@/lib/content/types";
 import { caseStudySchema, officeSchema, officeTitle, OPTIONAL_SETTINGS, siteSettingsSchema, type CaseStudy, type InquiryStatus } from "@/lib/content/types";
 import {
   checkAdminCredentials,
@@ -198,7 +206,10 @@ async function saveSettingsSave(formData: FormData): Promise<FormState> {
 
 /* --------------------------- Case studies --------------------------- */
 
-const IMAGE_FIELDS = ["logo", "desktopImage", "mobileImage"] as const;
+const IMAGE_FIELDS = ["logo", "desktopImage", "mobileImage", "showcaseImage"] as const;
+
+/** Every image a case study points at (logo, the single-image fields and its image list). */
+const studyMedia = (c: CaseStudy) => [...IMAGE_FIELDS.map((f) => c[f]), ...(c.screens ?? []).map((s) => s.src)];
 
 /** Removes uploads that no case study points at any more. */
 async function cleanUpMedia(paths: string[]) {
@@ -225,28 +236,39 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
     .map((i) => ({ title: text(`service${i}Title`).trim(), description: text(`service${i}Description`).trim() }))
     .filter((s) => s.title || s.description);
 
-  // Images: keep the current one, replace it with a new upload, or remove it.
-  const images: Record<(typeof IMAGE_FIELDS)[number], string> = {
-    logo: existing?.logo ?? "",
-    desktopImage: existing?.desktopImage ?? "",
-    mobileImage: existing?.mobileImage ?? "",
-  };
+  // Logo: keep it, replace it with a new upload, or remove it.
+  let logo = existing?.logo ?? "";
+  // The image list: each entry is a new upload or one of this study's saved images, with how it's shown.
+  const own = new Set(existing ? studyMedia(existing).filter(Boolean) : []);
+  const screens: { src: string; as: string }[] = [];
   const uploaded: string[] = [];
   try {
-    for (const field of IMAGE_FIELDS) {
-      const file = formData.get(`${field}File`);
+    const logoFile = formData.get("logoFile");
+    if (logoFile instanceof File && logoFile.size > 0) {
+      logo = await saveUpload(logoFile);
+      uploaded.push(logo);
+    } else if (text("logoRemove") === "1") {
+      logo = "";
+    }
+    const count = Math.min(MAX_SCREENS, Number(text("screenCount")) || 0);
+    for (let i = 0; i < count; i++) {
+      const file = formData.get(`screen${i}File`);
+      let src = "";
       if (file instanceof File && file.size > 0) {
-        images[field] = await saveUpload(file);
-        uploaded.push(images[field]);
-      } else if (text(`${field}Remove`) === "1") {
-        images[field] = "";
+        src = await saveUpload(file);
+        uploaded.push(src);
+      } else if (own.has(text(`screen${i}Saved`))) {
+        src = text(`screen${i}Saved`);
       }
+      if (src) screens.push({ src, as: text(`screen${i}As`) });
     }
   } catch (error) {
     await Promise.all(uploaded.map((p) => deleteUpload(p)));
     if (error instanceof UploadError) return { error: error.message };
     throw error;
   }
+  const validScreens = screens.filter((x): x is Screen => (SCREEN_AS as readonly string[]).includes(x.as));
+  const fallbackPreview = (previewKinds as readonly string[]).includes(text("preview")) ? (text("preview") as PreviewKind) : "both";
 
   const name = text("name");
   const list = (key: string) => [...new Set(text(key).split(",").map((v) => v.trim()).filter(Boolean))];
@@ -262,9 +284,11 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
     summary: text("summary"),
     services,
     accent: text("accent"),
-    preview: text("preview") || "both",
     url: text("url"),
-    ...images,
+    logo,
+    screens: validScreens,
+    // The single-image fields and "Devices shown" follow the image list.
+    ...legacyFromScreens(validScreens, fallbackPreview),
     published: text("published") === "on",
     order: existing?.order ?? 0,
     location: text("location"),
@@ -293,7 +317,7 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
   }
 
   const previous = await upsertCaseStudy(parsed.data);
-  if (previous) await cleanUpMedia(IMAGE_FIELDS.map((f) => previous[f]));
+  if (previous) await cleanUpMedia(studyMedia(previous));
 
   refreshPublicSite();
   revalidatePath("/admin");
@@ -303,7 +327,7 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
 export async function deleteCaseStudyAction(id: string) {
   await requireAdmin();
   const removed: CaseStudy | undefined = await deleteCaseStudy(z.string().min(1).parse(id));
-  if (removed) await cleanUpMedia(IMAGE_FIELDS.map((f) => removed[f]));
+  if (removed) await cleanUpMedia(studyMedia(removed));
   refreshPublicSite();
   revalidatePath("/admin");
 }
