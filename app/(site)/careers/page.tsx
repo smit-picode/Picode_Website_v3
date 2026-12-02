@@ -17,8 +17,7 @@ export function generateMetadata(): Promise<Metadata> {
   return metadataFor("careers");
 }
 
-// Job posts are managed in /admin, so always render the latest.
-export const dynamic = "force-dynamic";
+// Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
 
 async function openJobs(): Promise<JobPost[]> {
   try {

@@ -4,6 +4,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { motion, type MotionValue } from "framer-motion";
+import { mediaProps } from "@/lib/content/media-url";
 import { screensOf, type CaseStudy } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
@@ -47,8 +48,9 @@ export function ProjectMark({
   if (study.logo) {
     return (
       <img
-        src={study.logo}
+        {...mediaProps(study.logo, 160)}
         alt={`${study.name} logo`}
+        decoding="async"
         className={cn("h-7 w-auto object-contain", invert && "brightness-0 invert", className)}
       />
     );
@@ -104,7 +106,13 @@ export function BrowserFrame({
       <div className="relative aspect-[16/10] overflow-hidden bg-white [container-type:size]">
         <Scroller progress={progress}>
           {image ? (
-            <img src={image} alt={`${study.name} website`} className="block w-full" draggable={false} />
+            <img
+              {...mediaProps(image, 720, "(max-width: 768px) 90vw, 720px")}
+              alt={`${study.name} website`}
+              decoding="async"
+              className="block w-full"
+              draggable={false}
+            />
           ) : (
             <MockWebsite study={study} />
           )}
@@ -309,7 +317,13 @@ export function PhoneFrame({
       <div className="relative aspect-[9/19.5] overflow-hidden rounded-[17.3%/8%] bg-white [container-type:size]">
         <Scroller progress={progress}>
           {(src ?? study.mobileImage) ? (
-            <img src={src ?? study.mobileImage} alt={`${study.name} app`} className="block w-full" draggable={false} />
+            <img
+              {...mediaProps(src ?? study.mobileImage, 240)}
+              alt={`${study.name} app`}
+              decoding="async"
+              className="block w-full"
+              draggable={false}
+            />
           ) : (
             <MockApp study={study} variant={variant} />
           )}
@@ -459,8 +473,9 @@ function MockApp({ study, variant }: { study: CaseStudy; variant: 0 | 1 }) {
 export function ShowcaseImage({ name, src, className }: { name: string; src: string; className?: string }) {
   return (
     <img
-      src={src}
+      {...mediaProps(src, 760, "(max-width: 768px) 90vw, 760px")}
       alt={`${name} preview`}
+      decoding="async"
       draggable={false}
       className={cn("absolute inset-0 size-full object-contain drop-shadow-[0_40px_50px_rgba(15,23,42,0.35)]", className)}
     />

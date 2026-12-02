@@ -17,6 +17,8 @@ export async function saveSeoAction(key: unknown, input: unknown): Promise<SeoSa
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the fields." };
   await saveSeoPage(k.data, parsed.data);
   revalidatePath(SEO_PAGES.find((p) => p.key === k.data)!.path);
+  // Titles also appear in shared metadata; refresh the cached public pages.
+  revalidatePath("/", "layout");
   revalidatePath("/admin");
   return { ok: true };
 }

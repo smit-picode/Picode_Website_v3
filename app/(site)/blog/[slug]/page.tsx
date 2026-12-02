@@ -14,7 +14,11 @@ import { getPost, listPosts } from "@/lib/server/blog";
 import { getPreferences } from "@/lib/server/store";
 import { siteConfig } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+// Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
+// No pages are built ahead of time: each one is rendered on its first visit, then served from cache.
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: { slug: string } };
 

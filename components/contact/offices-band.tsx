@@ -72,6 +72,8 @@ export function OfficesBand({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const near = useInView(ref, { once: true, margin: "500px" });
+  // Keep drawing only while the planet is (nearly) on screen.
+  const onScreen = useInView(ref, { margin: "100px" });
   const reduce = useReducedMotion();
   const dark = useTheme().resolvedTheme === "dark";
   const [active, setActive] = useState<string | null>(null);
@@ -149,7 +151,7 @@ export function OfficesBand({
                 ready ? "opacity-100" : "opacity-0",
               )}
             >
-              <GlobeScene pins={pins} active={pinHover ?? active} focus={active} onHover={setPinHover} motion={!reduce} pointer={pointer} dark={dark} onReady={() => setReady(true)} />
+              <GlobeScene pins={pins} active={pinHover ?? active} focus={active} onHover={setPinHover} motion={!reduce} pointer={pointer} dark={dark} onReady={() => setReady(true)} visible={onScreen} />
             </div>
           )}
           {floating && (

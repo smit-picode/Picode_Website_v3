@@ -18,6 +18,8 @@ import {
   websiteTexture,
   woodTexture,
 } from "@/components/sections/tech-stack-3d/textures";
+import { setupGl } from "@/components/three/gl-setup";
+import { Precompile } from "@/components/three/precompile";
 
 /* ------------------------------------------------------------------ */
 /* Shared types                                                         */
@@ -254,14 +256,17 @@ function Tracker({
 export default function TechScene({ progress, track, active, background, dark, onReady }: SceneProps) {
   // Start at a moderate resolution; drop to 1× if the frame rate dips so scrubbing stays fluid.
   const [dpr, setDpr] = useState(() => (typeof window === "undefined" ? 1 : Math.min(1.5, window.devicePixelRatio || 1)));
+  // Shaders compile in the background first; drawing starts once they're ready (no freeze).
+  const [compiled, setCompiled] = useState(false);
   return (
     <Canvas
       shadows
       dpr={dpr}
-      frameloop={active ? "always" : "never"}
+      frameloop={active && compiled ? "always" : "never"}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: 30, near: 0.1, far: 80, position: [4.6, 3.1, 7.0] }}
       onCreated={({ gl }) => {
+        setupGl(gl);
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.0;
       }}
@@ -276,6 +281,7 @@ export default function TechScene({ progress, track, active, background, dark, o
         <World progress={progress} track={track} background={background} dark={dark} />
       </DarkCtx.Provider>
       <Ready onReady={onReady} />
+      <Precompile offscreen warmup onDone={() => setCompiled(true)} />
     </Canvas>
   );
 }

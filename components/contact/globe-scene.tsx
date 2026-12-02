@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
+import { setupGl } from "@/components/three/gl-setup";
+import { Precompile } from "@/components/three/precompile";
 
 /**
  * "Night side of the Earth" seen from orbit: a huge dotted planet whose curve forms the
@@ -307,6 +309,7 @@ export default function GlobeScene({
   pointer,
   dark,
   onReady,
+  visible = true,
 }: {
   pins: GlobePin[];
   active: string | null;
@@ -317,20 +320,31 @@ export default function GlobeScene({
   pointer: PointerRef;
   dark: boolean;
   onReady?: () => void;
+  /** Off screen: stop drawing frames (saves CPU, GPU and battery). */
+  visible?: boolean;
 }) {
   const [coarse, setCoarse] = useState(false);
   useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  // Shaders compile in the background first; the planet fades in once it can draw without a stall.
+  const [compiled, setCompiled] = useState(false);
   return (
     <Canvas
       flat
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
+      frameloop={visible && compiled ? "always" : "never"}
       camera={{ position: [0, 0, 3], fov: 40 }}
       gl={{ antialias: true, alpha: true }}
-      onCreated={() => onReady?.()}
+      onCreated={({ gl }) => setupGl(gl)}
       style={{ touchAction: "pan-y" }}
       className={coarse ? "[&_canvas]:!pointer-events-none" : undefined}
     >
       <Planet pins={pins} active={active} focus={focus} onHover={onHover} motion={motion} pointer={pointer} dark={dark} />
+      <Precompile
+        onDone={() => {
+          setCompiled(true);
+          onReady?.();
+        }}
+      />
     </Canvas>
   );
 }

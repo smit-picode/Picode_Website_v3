@@ -40,7 +40,8 @@ export function HeroField() {
 
     const resize = () => {
       const r = section.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Tiny dots look the same at 1.5×; full 2× quadruples the pixels drawn every frame.
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = r.width;
       h = r.height;
       canvas.width = w * dpr;
@@ -59,6 +60,23 @@ export function HeroField() {
 
       const wave = reduce ? -1 : ((time / 1000) * 140) % (w + h + 600) - 300;
 
+      // Most dots are idle and identical: collect them into one path and fill it once,
+      // instead of ~2,000 separate fills. Only dots lit by the cursor or the wave are drawn one by one.
+      ctx.beginPath();
+      for (let y = GAP / 2; y < h; y += GAP) {
+        for (let x = GAP / 2; x < w; x += GAP) {
+          const dx = x - pointer.x;
+          const dy = y - pointer.y;
+          const near = 1 - Math.sqrt(dx * dx + dy * dy) / RADIUS;
+          const glow = reduce ? 0 : 1 - Math.abs(x + y - wave) / 120;
+          if (near > 0 || glow > 0) continue;
+          ctx.moveTo(x + 1, y);
+          ctx.arc(x, y, 1, 0, Math.PI * 2);
+        }
+      }
+      ctx.fillStyle = `rgba(${base[0]},${base[1]},${base[2]},0.45)`;
+      ctx.fill();
+
       for (let y = GAP / 2; y < h; y += GAP) {
         for (let x = GAP / 2; x < w; x += GAP) {
           const dx = x - pointer.x;
@@ -68,6 +86,7 @@ export function HeroField() {
           const waveDist = Math.abs(x + y - wave);
           const glow = reduce ? 0 : Math.max(0, 1 - waveDist / 120) * 0.55;
           const k = Math.max(near, glow);
+          if (k <= 0) continue; // drawn in the batch above
 
           // Push dots slightly away from the cursor for a "lens" feel.
           const push = near * near * 10;

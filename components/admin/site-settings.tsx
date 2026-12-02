@@ -2,8 +2,8 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useFormState } from "react-dom";
-import { AlertTriangle, CalendarClock, CheckCircle2, Download, FileJson, Loader2, Mail, Send, Upload, X } from "lucide-react";
-import { savePreferencesAction, saveSmtpAction, sendTestEmailAction, type FormState } from "@/app/admin/actions";
+import { AlertTriangle, CalendarClock, CheckCircle2, Download, FileJson, Loader2, Mail, RefreshCw, Send, Upload, X } from "lucide-react";
+import { refreshWebsiteAction, savePreferencesAction, saveSmtpAction, sendTestEmailAction, type FormState } from "@/app/admin/actions";
 import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,7 @@ export function SiteSettings({ preferences, smtp, mailStatus }: { preferences: P
     <div className="grid items-start gap-6 xl:grid-cols-2">
       <div className="grid gap-6">
         <FormatsCard preferences={preferences} />
+        <RefreshCard />
         <ExportCard />
       </div>
       <div className="grid gap-6">
@@ -40,6 +41,105 @@ export function SiteSettings({ preferences, smtp, mailStatus }: { preferences: P
         <ImportCard />
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Refresh website                                                      */
+/* ------------------------------------------------------------------ */
+
+type PageState = "waiting" | "loading" | "done" | "failed";
+
+/**
+ * Pages are cached for speed and normally refresh themselves when something is saved here.
+ * This forces it: every cached page is dropped, then the main pages are visited once so
+ * they're rebuilt from the latest data before visitors arrive.
+ */
+function RefreshCard() {
+  const [busy, setBusy] = useState(false);
+  const [pages, setPages] = useState<{ path: string; state: PageState }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [doneAt, setDoneAt] = useState<Date | null>(null);
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    setDoneAt(null);
+    setPages([]);
+    try {
+      const res = await refreshWebsiteAction();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      const list = res.paths.map((path) => ({ path, state: "waiting" as PageState }));
+      setPages(list);
+      // One page at a time: the database allows only a few connections.
+      for (const { path } of list) {
+        setPages((p) => p.map((x) => (x.path === path ? { ...x, state: "loading" } : x)));
+        let ok = false;
+        try {
+          const r = await fetch(path, { cache: "no-store", credentials: "omit", headers: { "x-refresh": "admin" } });
+          ok = r.ok;
+        } catch {
+          ok = false;
+        }
+        setPages((p) => p.map((x) => (x.path === path ? { ...x, state: ok ? "done" : "failed" } : x)));
+      }
+      setDoneAt(new Date());
+    } catch {
+      setError("Couldn't refresh the website. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const failed = pages.filter((p) => p.state === "failed").length;
+
+  return (
+    <Card
+      icon={<RefreshCw className="size-5" />}
+      title="Refresh website"
+      subtitle="Pages are cached so the site loads fast. Saving in the admin updates them automatically; use this if the website still shows old content."
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          onClick={run}
+          disabled={busy}
+          leftIcon={busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
+        >
+          {busy ? "Refreshing…" : "Refresh all pages"}
+        </Button>
+        {doneAt && !busy && (
+          <p className={cn("flex items-center gap-1.5 text-sm font-medium", failed ? "text-warning" : "text-success")} role="status">
+            {failed ? <AlertTriangle className="size-4" aria-hidden /> : <CheckCircle2 className="size-4" aria-hidden />}
+            {failed
+              ? `Refreshed, but ${failed} page${failed > 1 ? "s" : ""} didn't load yet. They'll update on the next visit.`
+              : `Done. Visitors now see the latest content.`}
+          </p>
+        )}
+        {error && <p className="text-sm font-medium text-danger" role="alert">{error}</p>}
+      </div>
+      {pages.length > 0 && (
+        <ul className="mt-5 grid gap-1.5 text-sm sm:grid-cols-2">
+          {pages.map((p) => (
+            <li key={p.path} className="flex items-center gap-2 text-gray-600">
+              {p.state === "loading" ? (
+                <Loader2 className="size-3.5 animate-spin text-primary-strong" aria-hidden />
+              ) : p.state === "done" ? (
+                <CheckCircle2 className="size-3.5 text-success" aria-hidden />
+              ) : p.state === "failed" ? (
+                <AlertTriangle className="size-3.5 text-warning" aria-hidden />
+              ) : (
+                <span className="size-3.5 rounded-full border border-gray-300" aria-hidden />
+              )}
+              <span className="font-mono text-xs">{p.path}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-4 text-xs text-gray-500">Blog articles and job pages refresh on their next visit.</p>
+    </Card>
   );
 }
 

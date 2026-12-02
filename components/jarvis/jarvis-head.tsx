@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { setupGl } from "@/components/three/gl-setup";
 
 export type HeadMode = "idle" | "listening" | "thinking" | "speaking";
 
@@ -520,6 +521,7 @@ export default function JarvisHead({ mode, amplitude, active = true, onReady }: 
       resize={{ offsetSize: true }}
       camera={{ position: [0, -0.32, 5.3], fov: 34 }}
       gl={{ antialias: true, alpha: true }}
+      onCreated={({ gl }) => setupGl(gl)}
       style={{ position: "absolute", inset: 0 }}
     >
       {data && <Head data={data} mode={mode} amplitude={amplitude} onReady={onReady} />}

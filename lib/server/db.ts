@@ -57,6 +57,9 @@ function pool() {
       // each server instance has its own) and hand idle connections back quickly.
       max: process.env.VERCEL ? 1 : 2,
       idleTimeoutMillis: IDLE_TIMEOUT_MS,
+      // Fail fast instead of hanging until the host kills the request (Vercel: 10 s). Public
+      // pages then fall back to defaults and are retried, and admin actions show the error.
+      connectionTimeoutMillis: 5_000,
       // Names this app's connections, so they can be told apart in the database's activity list.
       application_name: "picode-web",
       // Hosted Postgres (Neon, Supabase, RDS…) requires TLS; local doesn't.
@@ -104,6 +107,11 @@ async function whenSlotFree<T>(run: () => Promise<T>): Promise<T> {
       await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
     }
   }
+}
+
+/** Forget the short-lived read cache (Admin → Settings → Refresh website). */
+export function clearReadCache() {
+  readCache().clear();
 }
 
 export async function query<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []) {
@@ -286,10 +294,43 @@ CREATE TABLE IF NOT EXISTS social_posts (
 );
 `;
 
+/**
+ * Identifies the current schema + seed steps. When it matches what the database recorded, a new
+ * server instance skips the whole setup below with ONE query. That matters on Vercel, where most
+ * requests start a fresh instance: running ~25 setup queries every time took about 10 seconds
+ * against the hosted database, so pages (and their background refreshes) timed out and admin
+ * edits never reached the cached website pages.
+ * Bump SETUP_STEPS when adding a seed or migration below; schema changes are picked up automatically.
+ */
+const SETUP_STEPS = "legacy,seeders,pages,blog,social,single,festival,festival2,popups";
+const SETUP_VERSION = `${hash(SCHEMA)}:${hash(SETUP_STEPS)}`;
+
+/** Small, stable string hash (FNV-1a) — only used to notice that the setup changed. */
+function hash(text: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+async function setupIsCurrent(): Promise<boolean> {
+  try {
+    const { rows } = await whenSlotFree(() => pool().query<{ value: string }>("SELECT value FROM app_meta WHERE key = 'setup_version'"));
+    return rows[0]?.value === SETUP_VERSION;
+  } catch (error) {
+    // 42P01: app_meta doesn't exist yet (brand-new database) — run the full setup.
+    if ((error as { code?: string }).code === "42P01") return false;
+    throw error;
+  }
+}
+
 let ready: Promise<void> | null = null;
 
 function ensureSchema() {
   ready ??= (async () => {
+    if (await setupIsCurrent()) return;
     await whenSlotFree(() => pool().query(SCHEMA));
     const { migrateLegacyStore } = await import("@/lib/server/store-migrate");
     await migrateLegacyStore(pool());
@@ -306,6 +347,10 @@ function ensureSchema() {
     await seedFestivalExamples(pool());
     await seedFestivalExamples2(pool());
     await enableFestivalPopups(pool());
+    await pool().query(
+      "INSERT INTO app_meta (key, value) VALUES ('setup_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+      [SETUP_VERSION],
+    );
   })().catch((error) => {
     ready = null; // retry on the next request
     throw error;

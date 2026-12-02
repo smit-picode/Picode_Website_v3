@@ -11,8 +11,7 @@ export function generateMetadata(): Promise<Metadata> {
   return metadataFor("blog");
 }
 
-// Posts are managed in /admin → Blog.
-export const dynamic = "force-dynamic";
+// Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
 
 async function posts(): Promise<BlogPost[]> {
   try {

@@ -10,7 +10,11 @@ import { getJob, listJobs } from "@/lib/server/careers";
 import { getPublicSettings } from "@/lib/server/store";
 import { replyWhen } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
+// Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
+// No pages are built ahead of time: each one is rendered on its first visit, then served from cache.
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: { id: string } };
 

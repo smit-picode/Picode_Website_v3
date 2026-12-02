@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { slugify } from "@/lib/content/blog";
+import { mediaProps } from "@/lib/content/media-url";
 
 /**
  * Tiny, safe Markdown renderer for blog posts (no HTML passthrough):
@@ -202,7 +203,7 @@ export function Markdown({ body }: { body: string }) {
             return (
               <figure key={i} className="!my-10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={b.alt} loading="lazy" decoding="async" className="w-full rounded-2xl ring-1 ring-black/5" />
+                <img {...mediaProps(src, 860, "(max-width: 900px) 92vw, 860px")} alt={b.alt} loading="lazy" decoding="async" className="w-full rounded-2xl ring-1 ring-black/5" />
                 {b.caption && <figcaption className="mt-3 text-center text-sm text-gray-500">{b.caption}</figcaption>}
               </figure>
             );

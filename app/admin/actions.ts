@@ -20,6 +20,8 @@ import {
   startAdminSession,
 } from "@/lib/server/auth";
 import { deleteUpload, saveUpload, UploadError } from "@/lib/server/media";
+import { clearReadCache } from "@/lib/server/db";
+import { SEO_PAGES } from "@/lib/content/seo";
 import { APPLICATION_STATUSES, jobFormSchema } from "@/lib/content/careers";
 import { servicesContentSchema } from "@/lib/content/services-content";
 import { LEGAL_KEYS, LEGAL_LABEL, LEGAL_PATH, legalDocSchema } from "@/lib/content/legal-schema";
@@ -93,8 +95,29 @@ async function guarded<T extends { error?: string }>(run: () => Promise<T>): Pro
 }
 
 /** Public site content changed → re-render home, footer, etc. */
+/**
+ * Public pages are cached (ISR). Any content change refreshes the whole public site, because
+ * shared parts (header, footer, home teasers, sitemap, assistant) show data from many sections.
+ */
 function refreshPublicSite() {
   revalidatePath("/", "layout");
+}
+
+/**
+ * Admin → Settings → Refresh website: drop every cached copy of the public pages and the
+ * server's short data cache, so the next visit to each page is rendered from the database.
+ * Returns the main pages so the browser can visit them once and have them rebuilt straight away.
+ */
+export async function refreshWebsiteAction(): Promise<{ ok: true; paths: string[] } | { ok: false; error: string }> {
+  await requireAdmin();
+  try {
+    clearReadCache();
+    refreshPublicSite();
+    return { ok: true, paths: SEO_PAGES.map((p) => p.path) };
+  } catch (error) {
+    console.error("[admin] Refresh website failed:", error);
+    return { ok: false, error: "Couldn't refresh the website. Try again in a moment." };
+  }
 }
 
 /* ------------------------------- Auth ------------------------------- */
@@ -351,6 +374,7 @@ export async function setCaseStudyPublishedAction(id: string, published: boolean
 /* ------------------------------ Careers ----------------------------- */
 
 function refreshCareers(jobIds: string[] = []) {
+  refreshPublicSite();
   revalidatePath("/careers");
   for (const id of jobIds) revalidatePath(`/careers/${id}`);
   revalidatePath("/admin");
@@ -461,6 +485,7 @@ async function saveServicesContentSave(json: string): Promise<ServicesSaveState>
   if (new Set(indIds).size !== indIds.length) return { error: "Two industries share the same id." };
 
   await saveServicesContent(parsed.data);
+  refreshPublicSite();
   revalidatePath("/services");
   revalidatePath("/admin");
   return { ok: true, message: "Services page saved." };
@@ -469,6 +494,7 @@ async function saveServicesContentSave(json: string): Promise<ServicesSaveState>
 export async function resetServicesContentAction(): Promise<ServicesSaveState> {
   await requireAdmin();
   await resetServicesContent();
+  refreshPublicSite();
   revalidatePath("/services");
   revalidatePath("/admin");
   return { ok: true, message: "Restored the original services content." };
@@ -501,6 +527,7 @@ async function saveLegalContentSave(key: string, json: string): Promise<Services
   if (new Set(ids).size !== ids.length) return { error: "Two sections share the same id." };
 
   await saveLegalDocument(k.data, parsed.data);
+  refreshPublicSite();
   revalidatePath(LEGAL_PATH[k.data]);
   revalidatePath("/admin");
   return { ok: true, message: `${LEGAL_LABEL[k.data]} saved.` };
@@ -511,6 +538,7 @@ export async function resetLegalContentAction(key: string): Promise<ServicesSave
   const k = z.enum(LEGAL_KEYS).safeParse(key);
   if (!k.success) return { error: "Unknown page." };
   await resetLegalDocument(k.data);
+  refreshPublicSite();
   revalidatePath(LEGAL_PATH[k.data]);
   revalidatePath("/admin");
   return { ok: true, message: `Restored the original ${LEGAL_LABEL[k.data]}.` };
@@ -553,6 +581,7 @@ export async function sendTestEmailAction(to: string): Promise<{ ok: boolean; me
 /* -------------------------------- Blog ------------------------------ */
 
 function refreshBlog(slugs: string[] = []) {
+  refreshPublicSite();
   revalidatePath("/blog");
   for (const s of slugs) {
     revalidatePath(`/blog/${s}`);

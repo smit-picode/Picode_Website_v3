@@ -14,8 +14,7 @@ export function generateMetadata(): Promise<Metadata> {
   return metadataFor("services");
 }
 
-// Content is managed in /admin → Services.
-export const dynamic = "force-dynamic";
+// Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
 
 export default async function ServicesPage() {
   const [content, copy] = await Promise.all([getServicesContent(), getPageContent("servicesPage")]);

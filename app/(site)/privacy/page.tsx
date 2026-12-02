@@ -9,8 +9,7 @@ export function generateMetadata(): Promise<Metadata> {
   return metadataFor("privacy");
 }
 
-// Text is managed in /admin → Legal pages.
-export const dynamic = "force-dynamic";
+// Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
 
 export default async function PrivacyPage() {
   const [settings, offices, preferences, doc] = await Promise.all([getPublicSettings(), getOffices(), getPreferences(), getLegalDocument("privacy")]);
