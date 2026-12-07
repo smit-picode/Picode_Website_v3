@@ -11,6 +11,9 @@ import { listJobs } from "@/lib/server/careers";
 import { getPageContent } from "@/lib/server/page-content";
 import { getPublicSettings } from "@/lib/server/store";
 import { metadataFor } from "@/lib/server/seo";
+import { sectionShown, shownItems } from "@/lib/content/page-content";
+import { cn } from "@/lib/utils";
+import { requireModule } from "@/lib/server/modules";
 
 /** Title, description, keywords and sharing text come from Admin → Careers → SEO. */
 export function generateMetadata(): Promise<Metadata> {
@@ -29,15 +32,24 @@ async function openJobs(): Promise<JobPost[]> {
 }
 
 export default async function CareersPage() {
+  await requireModule("careers");
   const [settings, jobs, c] = await Promise.all([getPublicSettings(), openJobs(), getPageContent("careers")]);
+  // Sections and items switched off in Admin → Careers → Page content aren't rendered.
+  const show = (key: string) => sectionShown(c, key);
+  const principles = shownItems(c.values.items);
+  const showPerks = show("perks") && c.perks.items.length > 0;
+  const showValues = show("values") && principles.length > 0;
   return (
     <>
-      <PageHero
-        eyebrow={c.hero.eyebrow}
-        title={<Accent text={c.hero.title} className="text-gradient-ai" />}
-        description={c.hero.description}
-      />
+      {show("hero") && (
+        <PageHero
+          eyebrow={c.hero.eyebrow}
+          title={<Accent text={c.hero.title} className="text-gradient-ai" />}
+          description={c.hero.description}
+        />
+      )}
 
+      {show("openings") && (
       <section id="openings" className="scroll-mt-24 py-20 lg:py-28">
         <Container>
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
@@ -49,8 +61,10 @@ export default async function CareersPage() {
           <JobBoard jobs={jobs} />
         </Container>
       </section>
+      )}
 
       {/* Talent pool: resumes without a specific role */}
+      {show("talentPool") && (
       <section id="talent-pool" className="scroll-mt-24 bg-surface-muted/60 py-20 lg:py-28">
         <Container>
           <div className="max-w-2xl">
@@ -65,9 +79,12 @@ export default async function CareersPage() {
           </div>
         </Container>
       </section>
+      )}
 
+      {(showPerks || showValues) && (
       <section className="py-20 lg:py-28">
-        <Container className="grid gap-12 lg:grid-cols-2">
+        <Container className={cn("grid gap-12", showPerks && showValues && "lg:grid-cols-2")}>
+          {showPerks && (
           <div>
             <HudLabel>{c.perks.label}</HudLabel>
             <h2 className="mt-4 text-display-3 font-semibold">
@@ -82,12 +99,14 @@ export default async function CareersPage() {
               ))}
             </Stagger>
           </div>
+          )}
           {/* How we work: a vertical timeline (markers on a line), not cards, so it doesn't look
               like the values grid on the About page. */}
+          {showValues && (
           <div>
             <HudLabel>{c.values.label}</HudLabel>
             <ol className="relative mt-8 space-y-9 border-l border-gray-200 pl-8">
-              {c.values.items.map((v, i) => (
+              {principles.map((v, i) => (
                 <li key={v.title} className="relative">
                   <span aria-hidden className="absolute -left-[2.66rem] top-1 flex size-5 items-center justify-center rounded-full border-2 border-primary bg-surface">
                     <span className="size-1.5 rounded-full bg-primary" />
@@ -100,8 +119,10 @@ export default async function CareersPage() {
               ))}
             </ol>
           </div>
+          )}
         </Container>
       </section>
+      )}
     </>
   );
 }

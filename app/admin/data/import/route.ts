@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/server/auth";
+import { adminWith } from "@/lib/server/auth";
 import { applyImport, ImportError, SECTIONS, type Section } from "@/lib/server/site-data";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ const MAX_BYTES = 150 * 1024 * 1024;
 
 /** POST multipart: file (export JSON), sections (comma list), mode (merge | replace). */
 export async function POST(req: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  if (!(await adminWith("settings"))) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) {
     return NextResponse.json({ ok: false, error: "That file is too large (max 150 MB)." }, { status: 413 });
   }

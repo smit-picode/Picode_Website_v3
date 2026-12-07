@@ -411,7 +411,7 @@ function CoverDeck({ posts }: { posts: Card[] }) {
 function DeckFace({ post, front }: { post: Card; front?: boolean }) {
   return (
     <div className={cn("relative size-full overflow-hidden rounded-[1.75rem] shadow-float ring-1 ring-white/10", !front && "brightness-[0.85]")}>
-      <BlogCover style={post.cover} category={post.category} seed={post.slug} label={post.category.split(" ")[0]} className="absolute inset-0 size-full transition-transform duration-700 group-hover:scale-105" />
+      <BlogCover style={post.cover} image={post.coverImage} category={post.category} seed={post.slug} label={post.category.split(" ")[0]} className="absolute inset-0 size-full transition-transform duration-700 group-hover:scale-105" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-6">
         <p className="font-display text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-white/75">{post.category}</p>
@@ -507,7 +507,7 @@ function FeaturedCard({ post, dateFormat }: { post: Card; dateFormat: DateFormat
     >
       <div className="relative aspect-[16/8] overflow-hidden [perspective:1200px]">
         <motion.div style={{ rotateX: rx, rotateY: ry }} className="absolute inset-0 scale-105 transition-transform duration-700 group-hover:scale-110">
-          <BlogCover style={post.cover} category={post.category} seed={post.slug} label={post.category.split(" ")[0]} className="size-full" />
+          <BlogCover style={post.cover} image={post.coverImage} category={post.category} seed={post.slug} label={post.category.split(" ")[0]} className="size-full" />
         </motion.div>
         <span className="absolute left-6 top-5 flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.18em] text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.35)]">
           <span className="h-px w-6 bg-white/80" aria-hidden />
@@ -543,7 +543,7 @@ function LatestCard({ post, dateFormat }: { post: Card; dateFormat: DateFormat }
     >
       <div className="relative min-h-[8.5rem] flex-1 overflow-hidden">
         <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-110">
-          <BlogCover style={post.cover} category={post.category} seed={post.slug} className="size-full" />
+          <BlogCover style={post.cover} image={post.coverImage} category={post.category} seed={post.slug} className="size-full" />
         </div>
         <span className="absolute right-4 top-4 flex size-9 translate-y-2 items-center justify-center theme-light rounded-full bg-white text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           <ArrowUpRight className="size-4" aria-hidden />
@@ -588,7 +588,7 @@ function PostCard({ post, index, dateFormat, query }: { post: Card; index: numbe
       <motion.span aria-hidden style={{ background: s.bg }} className="pointer-events-none absolute inset-0 rounded-[1.75rem]" />
       <div className="relative aspect-[16/10] shrink-0 overflow-hidden rounded-3xl shadow-soft ring-1 ring-black/5 transition-shadow duration-500 group-hover:shadow-float">
         <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-110">
-          <BlogCover style={post.cover} category={post.category} seed={post.slug} className="size-full" />
+          <BlogCover style={post.cover} image={post.coverImage} category={post.category} seed={post.slug} className="size-full" />
         </div>
         <span className="absolute bottom-3 left-4 font-display text-5xl font-bold leading-none tracking-tighter text-white/25 transition-all duration-500 group-hover:text-white/60">
           {String(index).padStart(2, "0")}

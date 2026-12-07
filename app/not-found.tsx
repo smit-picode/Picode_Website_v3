@@ -3,13 +3,16 @@ import { Navbar } from "@/components/layout/navbar";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { getPageContent } from "@/lib/server/page-content";
+import { shownItems } from "@/lib/content/page-content";
+import { getModules } from "@/lib/server/modules";
+import { linkEnabled } from "@/lib/content/modules";
 
 /** Root 404 (rendered outside the (site) group, so it brings its own navbar). */
 export default async function NotFound() {
-  const site = await getPageContent("site");
+  const [site, modules] = await Promise.all([getPageContent("site"), getModules()]);
   return (
     <>
-      <Navbar nav={site.nav} />
+      <Navbar nav={shownItems(site.nav).filter((l) => linkEnabled(modules, l.href))} />
       <section className="flex min-h-[100svh] items-center pb-20 pt-32">
         <Container className="text-center">
           <p className="font-display text-sm font-semibold uppercase tracking-[0.2em] text-primary-strong">

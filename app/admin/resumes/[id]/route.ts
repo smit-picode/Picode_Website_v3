@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/server/auth";
+import { adminWith } from "@/lib/server/auth";
 import { getResumeFile } from "@/lib/server/careers";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * `?inline=1` opens PDFs in the browser tab instead of downloading.
  */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  if (!(await getAdminSession())) {
+  if (!(await adminWith("careers"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!/^[0-9a-f-]{36}$/i.test(params.id)) return new Response("Not found", { status: 404 });

@@ -44,3 +44,6 @@ next-env.d.ts
 
 # Local env template: kept out of git (real values go in .env.local)
 .env.example
+
+# Source files for the blog articles (loaded via lib/content/blog-posts-data.ts)
+/blogs_data

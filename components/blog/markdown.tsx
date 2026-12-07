@@ -61,10 +61,11 @@ export function parse(body: string): { blocks: Block[]; headings: Heading[] } {
       blocks.push({ t: "img", alt: img[1] ?? "", src: img[2] ?? "", caption: img[3] ?? "" });
       continue;
     }
-    const h = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    // # and ## become section headings, ### and #### sub-headings.
+    const h = /^(#{1,4})\s+(.+)$/.exec(trimmed);
     if (h) {
       flush();
-      const level = (h[1]!.length === 3 ? 3 : 2) as 2 | 3;
+      const level = (h[1]!.length >= 3 ? 3 : 2) as 2 | 3;
       const text = h[2]!.trim();
       let id = slugify(text) || "section";
       const n = used.get(id) ?? 0;

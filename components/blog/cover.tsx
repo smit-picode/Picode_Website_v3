@@ -33,17 +33,29 @@ export function BlogCover({
   seed,
   className,
   label,
+  image,
 }: {
   style: CoverStyle;
   category: BlogCategory;
   seed: string;
   className?: string;
+  /** A cover photo; shown instead of the generated art when set. */
+  image?: string;
   /** Optional big monogram / word drawn faintly behind the art. */
   label?: string;
 }) {
   const c = PALETTE[category] ?? PALETTE.Company;
   // Unique per instance: the same post can be drawn several times on a page (and a hidden copy would break shared ids).
   const id = `g${useId().replace(/[^a-z0-9]/gi, "")}`;
+
+  if (image) {
+    return (
+      <div className={cn("relative isolate overflow-hidden bg-gray-100", className)} aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element -- external or uploaded photo, sized by its frame */}
+        <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+      </div>
+    );
+  }
 
   return (
     <div className={cn("blog-art relative isolate overflow-hidden", className)} aria-hidden>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { AnimatePresence, motion, useAnimationControls, useMotionTemplate, useMotionValue } from "framer-motion";
@@ -115,7 +116,7 @@ function Field({
 const inputClass =
   "absolute inset-0 h-full w-full bg-transparent px-3 pb-1.5 pt-5 text-[0.9375rem] text-gray-900 outline-none placeholder:text-transparent focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0";
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, notice }: { next?: string; notice?: string }) {
   const [state, action] = useFormState<FormState, FormData>(loginAction, {});
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
@@ -180,12 +181,18 @@ export function LoginForm({ next }: { next?: string }) {
           <h1 className="mt-5 font-display text-[1.75rem] font-semibold leading-tight text-gray-900">Welcome back</h1>
           <p className="mt-1.5 text-sm text-gray-500">Sign in to the Picode admin console.</p>
 
+          {notice && !state.error && (
+            <p role="status" className="mt-6 flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-gray-700">
+              <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden /> {notice}
+            </p>
+          )}
+
           <form action={action} className="mt-7 space-y-4" noValidate>
             <input type="hidden" name="next" value={next ?? ""} />
 
             <Field
               id="email"
-              label="Username"
+              label="Email or username"
               icon={<User className="size-[18px]" />}
               error={state.fieldErrors?.email}
               filled={user.length > 0}
@@ -196,7 +203,7 @@ export function LoginForm({ next }: { next?: string }) {
                 type="text"
                 inputMode="email"
                 autoComplete="username"
-                placeholder="Username"
+                placeholder="Email or username"
                 value={user}
                 onChange={(e) => setUser(e.target.value)}
                 aria-invalid={Boolean(state.fieldErrors?.email)}
@@ -279,14 +286,20 @@ export function LoginForm({ next }: { next?: string }) {
               )}
             </AnimatePresence>
 
-            <div className="pt-2">
+            <div className="flex justify-end">
+              <Link href="/admin/forgot" className="text-sm font-medium text-primary-strong hover:underline">
+                Forgot password?
+              </Link>
+            </div>
+
+            <div className="pt-1">
               <SubmitButton />
             </div>
           </form>
         </div>
       </motion.div>
 
-      <p className="mt-6 text-center text-xs text-gray-400">Trouble signing in? Contact your Picode administrator.</p>
+      <p className="mt-6 text-center text-xs text-gray-400">No access yet? Ask a Super Admin to add you.</p>
     </motion.div>
   );
 }

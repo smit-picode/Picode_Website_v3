@@ -9,6 +9,7 @@ import { AuroraBackdrop } from "@/components/ui/section";
 import { getJob, listJobs } from "@/lib/server/careers";
 import { getPublicSettings } from "@/lib/server/store";
 import { replyWhen } from "@/lib/utils";
+import { requireModule } from "@/lib/server/modules";
 
 // Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
 // No pages are built ahead of time: each one is rendered on its first visit, then served from cache.
@@ -38,6 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function JobPage({ params }: Props) {
+  await requireModule("careers");
   const job = await load(params.id);
   if (!job) notFound();
   const [settings, all] = await Promise.all([getPublicSettings(), listJobs({ publishedOnly: true }).catch(() => [])]);

@@ -7,6 +7,7 @@ import { Container, Eyebrow } from "@/components/ui/container";
 import { getPageContent } from "@/lib/server/page-content";
 import { getOffices, getPreferences, getPublicSettings } from "@/lib/server/store";
 import { replyWhen } from "@/lib/utils";
+import { sectionShown } from "@/lib/content/page-content";
 
 export async function ContactSection() {
   const [offices, settings, preferences, copy] = await Promise.all([getOffices(), getPublicSettings(), getPreferences(), getPageContent("contact")]);
@@ -15,6 +16,7 @@ export async function ContactSection() {
     <section className="relative isolate z-20">
       <div aria-hidden className="absolute inset-0 -z-20 bg-surface-muted" />
 
+      {sectionShown(copy, "brief") && (
       <Container id="contact" className="scroll-mt-24 pt-24">
         {/* Left-aligned heading with the reply note as a small card, instead of the centred
             heading pattern used on other pages. */}
@@ -38,9 +40,12 @@ export async function ContactSection() {
         </div>
 
       </Container>
+      )}
 
       {/* Offices: night-side planet, boarding passes, departures board — runs into the footer */}
-      <OfficesBand offices={offices} settings={settings} timeFormat={preferences.timeFormat} heading={copy.offices} />
+      {sectionShown(copy, "offices") && (
+        <OfficesBand offices={offices} settings={settings} timeFormat={preferences.timeFormat} heading={copy.offices} />
+      )}
     </section>
   );
 }

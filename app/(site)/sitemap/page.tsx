@@ -4,6 +4,9 @@ import { SitemapExplorer, type SitemapGroup } from "@/components/sitemap/sitemap
 import { getPageContent } from "@/lib/server/page-content";
 import { underDevelopmentRoutes } from "@/lib/site";
 import { getCaseStudies } from "@/lib/server/store";
+import { shownItems } from "@/lib/content/page-content";
+import { getModules } from "@/lib/server/modules";
+import { linkEnabled } from "@/lib/content/modules";
 
 export const metadata: Metadata = {
   title: "Sitemap",
@@ -54,8 +57,11 @@ export default async function SitemapPage() {
   // (Admin edits revalidate the whole site, so this stays in sync.)
   const hasCaseStudies = (await getCaseStudies({ publishedOnly: true })).length > 0;
   const site = await getPageContent("site");
-  const mainNav = site.nav;
-  const footerNav = site.footer.groups;
+  // Links switched off in Admin → Navigation & footer are left out here too.
+  const modules = await getModules();
+  const on = (l: { href: string }) => linkEnabled(modules, l.href);
+  const mainNav = shownItems(site.nav).filter(on);
+  const footerNav = shownItems(site.footer.groups).map((g) => ({ ...g, items: shownItems(g.items).filter(on) }));
 
   const toGroup = (title: string, blurb: string, links: Link[]): SitemapGroup => ({
     title,

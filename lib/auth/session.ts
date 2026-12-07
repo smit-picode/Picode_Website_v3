@@ -5,7 +5,8 @@
 export const SESSION_COOKIE = "picode_admin";
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
 
-export type SessionPayload = { sub: string; iat: number; exp: number };
+/** sub = admin user id; v = that user's session version (a password reset signs old sessions out). */
+export type SessionPayload = { sub: string; v: number; iat: number; exp: number };
 
 const encoder = new TextEncoder();
 
@@ -39,9 +40,9 @@ async function hmacKey() {
   );
 }
 
-export async function createSessionToken(subject: string) {
+export async function createSessionToken(subject: string, version: number) {
   const now = Math.floor(Date.now() / 1000);
-  const payload: SessionPayload = { sub: subject, iat: now, exp: now + SESSION_TTL_SECONDS };
+  const payload: SessionPayload = { sub: subject, v: version, iat: now, exp: now + SESSION_TTL_SECONDS };
   const body = b64url(encoder.encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(), encoder.encode(body)));
   return `${body}.${b64url(sig)}`;
@@ -61,6 +62,8 @@ export async function verifySessionToken(token: string | undefined | null): Prom
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(fromB64url(body))) as SessionPayload;
     if (typeof payload.exp !== "number" || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    // Sessions from before database users (no version) are signed out.
+    if (typeof payload.sub !== "string" || typeof payload.v !== "number") return null;
     return payload;
   } catch {
     return null;

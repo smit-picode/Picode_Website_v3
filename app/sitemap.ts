@@ -3,6 +3,9 @@ import { listPosts } from "@/lib/server/blog";
 import { listJobs } from "@/lib/server/careers";
 import { getPageContent } from "@/lib/server/page-content";
 import { siteConfig, underDevelopmentRoutes } from "@/lib/site";
+import { shownItems } from "@/lib/content/page-content";
+import { getModules } from "@/lib/server/modules";
+import { linkEnabled } from "@/lib/content/modules";
 
 /**
  * /sitemap.xml
@@ -24,8 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url.replace(/\/+$/, "");
   const hrefs = new Set<string>(["/"]);
   const site = await getPageContent("site");
-  for (const item of site.nav) if (item.href.startsWith("/")) hrefs.add(item.href.split("#")[0] || "/");
-  for (const group of site.footer.groups) for (const item of group.items) if (item.href.startsWith("/")) hrefs.add(item.href.split("#")[0] || "/");
+  for (const item of shownItems(site.nav)) if (item.href.startsWith("/")) hrefs.add(item.href.split("#")[0] || "/");
+  for (const group of shownItems(site.footer.groups)) for (const item of shownItems(group.items)) if (item.href.startsWith("/")) hrefs.add(item.href.split("#")[0] || "/");
   for (const href of extraRoutes) hrefs.add(href);
 
   // Each open role has its own page (skipped if the careers database is unavailable).
@@ -33,6 +36,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const j of jobs) hrefs.add(`/careers/${j.id}`);
   const posts = await listPosts().catch(() => []);
   for (const p of posts) hrefs.add(`/blog/${p.slug}`);
+
+  const modules = await getModules();
+  for (const h of [...hrefs]) if (!linkEnabled(modules, h)) hrefs.delete(h);
 
   const lastModified = new Date();
   return [...hrefs]

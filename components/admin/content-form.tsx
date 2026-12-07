@@ -40,6 +40,8 @@ export type FieldDef =
   | (Base & { kind: "date" })
   | (Base & { kind: "levels"; labels: string[]; max: number })
   | (Base & { kind: "link"; optional?: boolean })
+  /** An on/off switch. `invert`: the stored value means "hidden" (true = switched off). */
+  | (Base & { kind: "toggle"; invert?: boolean })
   | (Base & { kind: "group"; fields: FieldDef[] })
   | (Base & {
       kind: "repeater";
@@ -52,10 +54,23 @@ export type FieldDef =
       max?: number;
       /** Text on the add button, e.g. "Add offering". Derived from the label when omitted. */
       addLabel?: string;
+      /** Each item gets a show/hide switch (stored as `hidden` on the item). */
+      hideable?: boolean;
     });
 
 /** A page form: top-level sections, each a group of fields. */
-export type PageFormDef = { sections: { key: string | null; title: string; description?: string; fields: FieldDef[] }[] };
+export type PageFormDef = {
+  sections: {
+    key: string | null;
+    title: string;
+    description?: string;
+    fields: FieldDef[];
+    /** The whole section can be switched off on the website (stored in the page's `hidden` list). */
+    hideable?: boolean;
+    /** Name used in the `hidden` list when it differs from `key` (or the section has no key). */
+    hideKey?: string;
+  }[];
+};
 
 type Doc = Record<string, unknown>;
 type Errors = Record<string, string>;
@@ -114,9 +129,20 @@ export function ContentForm({
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
 
   const sectionPath = useCallback((i: number): Path => (def.sections[i]!.key ? [def.sections[i]!.key!] : []), [def.sections]);
+  // A section's part of the page; for whole-page sections, without the show/hide list (tracked on its own).
+  const partOf = useCallback(
+    (d: Doc, i: number) => {
+      const v = getAt(d, sectionPath(i));
+      if (def.sections[i]!.key || !v || typeof v !== "object") return v;
+      const rest = { ...(v as Doc) };
+      delete rest.hidden;
+      return rest;
+    },
+    [def.sections, sectionPath],
+  );
   const edited = useMemo(
-    () => def.sections.map((_, i) => JSON.stringify(getAt(doc, sectionPath(i))) !== JSON.stringify(getAt(saved, sectionPath(i)))),
-    [def.sections, doc, saved, sectionPath],
+    () => def.sections.map((_, i) => JSON.stringify(partOf(doc, i)) !== JSON.stringify(partOf(saved, i))),
+    [def.sections, doc, saved, partOf],
   );
   const problems = useMemo(
     () =>
@@ -124,7 +150,25 @@ export function ContentForm({
     [def.sections, errors],
   );
   const dirtyCount = edited.filter(Boolean).length;
-  const dirty = dirtyCount > 0;
+  let dirty = dirtyCount > 0;
+
+  // Sections switched off on the website (the page's `hidden` list).
+  const hiddenList = (doc.hidden as string[] | undefined) ?? [];
+  const hideKeyOf = (i: number) => (def.sections[i]!.hideable ? (def.sections[i]!.hideKey ?? def.sections[i]!.key) : null);
+  const isHidden = (i: number) => {
+    const k = hideKeyOf(i);
+    return Boolean(k && hiddenList.includes(k));
+  };
+  const setShown = (i: number, shown: boolean) => {
+    const key = hideKeyOf(i);
+    if (!key) return;
+    const next = shown ? hiddenList.filter((k) => k !== key) : [...new Set([...hiddenList, key])];
+    setDoc((d) => ({ ...d, hidden: next }));
+    setStatus(null);
+  };
+  // The `hidden` list isn't inside any section, so count its change as its own edit.
+  const visibilityEdited = JSON.stringify((saved.hidden as string[] | undefined) ?? []) !== JSON.stringify(hiddenList);
+  dirty ||= visibilityEdited;
 
 
   // Highlight the section in view on the outline.
@@ -230,7 +274,16 @@ export function ContentForm({
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 xl:grid-cols-[15rem_minmax(0,1fr)]">
       {/* Page outline */}
       <aside className="hidden xl:sticky xl:top-24 xl:block">
-        <PageOutline sections={def.sections} active={active} edited={edited} problems={problems} onJump={jump} viewHref={viewHref} />
+        <PageOutline
+          sections={def.sections}
+          active={active}
+          edited={edited}
+          problems={problems}
+          onJump={jump}
+          viewHref={viewHref}
+          hidden={def.sections.map((_, i) => isHidden(i))}
+          onShow={setShown}
+        />
       </aside>
 
       <div className="min-w-0">
@@ -254,7 +307,12 @@ export function ContentForm({
               ) : (
                 <span className={cn("size-2 rounded-full", dirty ? "animate-pulse bg-amber-500" : "bg-success")} aria-hidden />
               )}
-              {status?.text ?? (dirty ? `Unsaved changes in ${dirtyCount} ${dirtyCount === 1 ? "section" : "sections"}` : "Everything is saved")}
+              {status?.text ??
+                (dirty
+                  ? dirtyCount
+                    ? `Unsaved changes in ${dirtyCount} ${dirtyCount === 1 ? "section" : "sections"}`
+                    : "Unsaved show / hide changes"
+                  : "Everything is saved")}
             </motion.p>
           <div className="flex flex-wrap items-center gap-2">
             <a href={viewHref} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">
@@ -300,6 +358,7 @@ export function ContentForm({
               onToggle={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}
               edited={edited[i]!}
               problems={problems[i]!}
+              visibility={hideKeyOf(i) ? { shown: !isHidden(i), onChange: (on) => setShown(i, on) } : undefined}
             >
               <div className="grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] 2xl:gap-8">
                 <div className="order-2 min-w-0 2xl:order-1" onFocusCapture={onFocusField}>
@@ -335,6 +394,8 @@ function PageOutline({
   problems,
   onJump,
   viewHref,
+  hidden,
+  onShow,
 }: {
   sections: PageFormDef["sections"];
   active: number;
@@ -342,6 +403,8 @@ function PageOutline({
   problems: number[];
   onJump: (i: number) => void;
   viewHref: string;
+  hidden: boolean[];
+  onShow: (i: number, shown: boolean) => void;
 }) {
   return (
     <nav aria-label="Sections on this page">
@@ -358,7 +421,7 @@ function PageOutline({
           {sections.map((s, i) => {
             const on = i === active;
             return (
-              <li key={s.title}>
+              <li key={s.title} className={cn("relative", hidden[i] && "opacity-55")}>
                 <button
                   type="button"
                   onClick={() => onJump(i)}
@@ -368,9 +431,9 @@ function PageOutline({
                   )}
                 >
                   <span className={cn("mt-0.5 font-mono text-[0.625rem] tabular-nums", on ? "text-primary-strong" : "text-gray-400")}>{pad(i + 1)}</span>
-                  <span className="min-w-0 flex-1">
+                  <span className={cn("min-w-0 flex-1", s.hideable && (s.hideKey ?? s.key) && "pr-9")}>
                     <span className={cn("block truncate text-[0.8125rem] leading-snug", on ? "text-gray-900" : "text-gray-600")}>{s.title}</span>
-                    <Sketch fields={s.fields} on={on} />
+                    {hidden[i] ? <span className="mt-0.5 block text-[0.625rem] text-gray-400">Hidden on the website</span> : <Sketch fields={s.fields} on={on} />}
                   </span>
                   {problems[i] ? (
                     <span className="flex size-4 items-center justify-center rounded-full bg-danger text-[0.5625rem] font-semibold text-white" title="Needs attention">
@@ -380,6 +443,11 @@ function PageOutline({
                     <span className="mt-1 size-2 rounded-full bg-amber-500" title="Unsaved changes" />
                   ) : null}
                 </button>
+                {s.hideable && (s.hideKey ?? s.key) && (
+                  <span className="absolute right-2 top-2">
+                    <MiniSwitch on={!hidden[i]} onChange={(v) => onShow(i, v)} label={`Show ${s.title} on the website`} />
+                  </span>
+                )}
               </li>
             );
           })}
@@ -406,6 +474,7 @@ function SectionCard({
   onToggle,
   edited,
   problems,
+  visibility,
   children,
 }: {
   index: number;
@@ -416,8 +485,11 @@ function SectionCard({
   onToggle: () => void;
   edited: boolean;
   problems: number;
+  /** Show / hide switch for sections that can be switched off. */
+  visibility?: { shown: boolean; onChange: (shown: boolean) => void };
   children: ReactNode;
 }) {
+  const off = visibility && !visibility.shown;
   return (
     <section
       ref={refCb}
@@ -427,7 +499,8 @@ function SectionCard({
         problems ? "border-danger/40" : edited ? "border-amber-300/70 dark:border-amber-400/40" : "border-gray-200/80",
       )}
     >
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-4 px-5 py-4 text-left sm:px-6">
+      <div className="flex items-center">
+      <button type="button" onClick={onToggle} aria-expanded={open} className={cn("flex min-w-0 flex-1 items-center gap-4 px-5 py-4 text-left sm:px-6", off && "opacity-60")}>
         <span
           className={cn(
             "flex size-10 shrink-0 items-center justify-center rounded-xl font-mono text-sm tabular-nums transition-colors",
@@ -445,6 +518,7 @@ function SectionCard({
               </span>
             )}
             {!problems && edited && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.6875rem] text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">Edited</span>}
+            {off && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[0.6875rem] text-gray-500">Hidden on the website</span>}
           </span>
           {description && <span className="mt-0.5 block text-sm text-gray-500">{description}</span>}
         </span>
@@ -452,6 +526,13 @@ function SectionCard({
           <ChevronDown className={cn("size-4 text-gray-400 transition-transform", open && "rotate-180")} aria-hidden />
         </span>
       </button>
+      {visibility && (
+        <span className="flex shrink-0 items-center gap-2 border-l border-gray-100 px-4 sm:px-5">
+          <span className="hidden text-xs text-gray-500 sm:inline">{visibility.shown ? "Shown" : "Hidden"}</span>
+          <MiniSwitch on={visibility.shown} onChange={visibility.onChange} label={`Show ${title} on the website`} />
+        </span>
+      )}
+      </div>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
@@ -615,6 +696,18 @@ function FieldView({ f, path, doc, update, errors }: { f: FieldDef; path: Path; 
     }
     case "link":
       return <LinkField f={f} path={path} doc={doc} update={update} errors={errors} />;
+    case "toggle": {
+      const on = f.invert ? !value : Boolean(value);
+      return (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-surface px-4 py-3 sm:col-span-2" data-field={pathKey(path)}>
+          <span className="min-w-0">
+            <span className="block text-sm text-gray-800">{f.label}</span>
+            {f.hint && <span className="block text-xs text-gray-400">{f.hint}</span>}
+          </span>
+          <MiniSwitch on={on} onChange={(v) => update(path, f.invert ? !v : v)} label={f.label} />
+        </div>
+      );
+    }
     case "group":
       return (
         <fieldset className="rounded-2xl border border-dashed border-gray-200 p-4 sm:col-span-2 sm:p-5" data-field={pathKey(path)}>
@@ -794,6 +887,26 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) 
       <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-primary" : "bg-gray-300")}>
         <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-all", on ? "left-[1.125rem]" : "left-0.5")} />
       </span>
+    </button>
+  );
+}
+
+/** The show / hide switch used on sections and list items (same look as the services editor). */
+function MiniSwitch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      title={on ? "Shown on the website" : "Hidden on the website"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!on);
+      }}
+      className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-gradient-primary" : "bg-gray-300 dark:bg-gray-600")}
+    >
+      <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", on ? "left-[1.375rem]" : "left-0.5")} />
     </button>
   );
 }
@@ -1003,8 +1116,8 @@ function Repeater({ f, path, doc, update, errors }: { f: Extract<FieldDef, { kin
         <span className="text-[0.8125rem] text-gray-700">
           {f.label}{" "}
           <span className="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-[0.6875rem] text-gray-500">
-            {items.length}
-            {f.max && !f.fixed ? ` / ${f.max}` : ""}
+            {f.hideable ? `${items.filter((it) => !it.hidden).length} of ${items.length} shown` : items.length}
+            {f.max && !f.fixed && !f.hideable ? ` / ${f.max}` : ""}
           </span>
         </span>
         {f.hint && <span className="text-xs text-gray-400">{f.hint}</span>}
@@ -1026,6 +1139,7 @@ function Repeater({ f, path, doc, update, errors }: { f: Extract<FieldDef, { kin
               className={cn(
                 "overflow-hidden rounded-xl border bg-surface transition-shadow",
                 hasErr ? "border-danger/40" : isOpen ? "border-primary/30 shadow-soft" : "border-gray-200 hover:border-gray-300",
+                f.hideable && Boolean(item.hidden) && "bg-gray-50/60",
               )}
             >
               <div className="flex items-center gap-2 px-3 py-2.5">
@@ -1037,13 +1151,24 @@ function Repeater({ f, path, doc, update, errors }: { f: Extract<FieldDef, { kin
                   ) : (
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 font-mono text-xs text-gray-500">{pad(i + 1)}</span>
                   )}
-                  <span className="min-w-0 flex-1">
+                  <span className={cn("min-w-0 flex-1", f.hideable && Boolean(item.hidden) && "opacity-55")}>
                     <span className="block truncate text-sm text-gray-900">{title}</span>
-                    {sub && <span className="block truncate text-xs text-gray-400">{sub}</span>}
+                    {f.hideable && item.hidden ? (
+                      <span className="block truncate text-xs text-gray-400">Hidden on the website</span>
+                    ) : (
+                      sub && <span className="block truncate text-xs text-gray-400">{sub}</span>
+                    )}
                   </span>
                   {hasErr && <CircleAlert className="size-4 shrink-0 text-danger" aria-label="Needs attention" />}
                   <ChevronDown className={cn("size-4 shrink-0 text-gray-400 transition-transform", isOpen && "rotate-180")} aria-hidden />
                 </button>
+                {f.hideable && (
+                  <MiniSwitch
+                    on={!item.hidden}
+                    onChange={(v) => update([...itemPath, "hidden"], v ? undefined : true)}
+                    label={`Show ${title} on the website`}
+                  />
+                )}
                 {!f.fixed && (
                   <span className="flex shrink-0 items-center">
                     <IconBtn label="Move up" onClick={() => move(i, -1)} disabled={i === 0}>

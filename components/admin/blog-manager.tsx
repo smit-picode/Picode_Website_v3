@@ -37,7 +37,7 @@ export function BlogManager({ posts, dateFormat }: { posts: BlogPost[]; dateForm
             const scheduled = p.published && Date.parse(p.publishedAt) > now;
             return (
               <li key={p.slug} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <BlogCover style={p.cover} category={p.category} seed={p.slug} className="h-16 w-28 shrink-0 rounded-xl" />
+                <BlogCover style={p.cover} image={p.coverImage} category={p.category} seed={p.slug} className="h-16 w-28 shrink-0 rounded-xl" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/admin/blog/${p.slug}`} className="font-semibold text-gray-900 hover:text-primary-strong">

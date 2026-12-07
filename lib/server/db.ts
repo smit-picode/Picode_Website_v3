@@ -175,6 +175,8 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS blog_posts_published_idx ON blog_posts (published_at DESC);
+-- Optional cover photo (empty = generated cover art).
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS cover_image TEXT NOT NULL DEFAULT '';
 
 -- Site data (was data/db.json). Each record is a validated JSON document.
 CREATE TABLE IF NOT EXISTS offices (
@@ -292,6 +294,43 @@ CREATE TABLE IF NOT EXISTS social_posts (
   sort_order INTEGER NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- People who can sign in to the admin (Admin → Users). login = lower-case email or username.
+-- session_version goes up when a password is reset or the user is switched off, which signs
+-- out every browser that user was signed in on.
+CREATE TABLE IF NOT EXISTS admin_users (
+  id              TEXT PRIMARY KEY,
+  login           TEXT NOT NULL UNIQUE,
+  name            TEXT NOT NULL DEFAULT '',
+  role            TEXT NOT NULL,
+  password_hash   TEXT NOT NULL,
+  active          BOOLEAN NOT NULL DEFAULT true,
+  session_version INTEGER NOT NULL DEFAULT 1,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_login_at   TIMESTAMPTZ
+);
+-- Where "Forgot password" links go when the login itself isn't an email address.
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+
+-- Roles (Admin → Users & roles → Roles). permissions = keys from lib/content/roles.ts.
+CREATE TABLE IF NOT EXISTS admin_roles (
+  key         TEXT PRIMARY KEY,
+  label       TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  permissions TEXT[] NOT NULL DEFAULT '{}',
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- One-time "Forgot password" links. Only a SHA-256 of the token is stored.
+CREATE TABLE IF NOT EXISTS admin_password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS admin_password_resets_user ON admin_password_resets (user_id);
 `;
 
 /**
@@ -302,7 +341,7 @@ CREATE TABLE IF NOT EXISTS social_posts (
  * edits never reached the cached website pages.
  * Bump SETUP_STEPS when adding a seed or migration below; schema changes are picked up automatically.
  */
-const SETUP_STEPS = "legacy,seeders,pages,blog,social,single,festival,festival2,popups";
+const SETUP_STEPS = "legacy,seeders,pages,blog,social,single,festival,festival2,popups,blogimport,roles";
 const SETUP_VERSION = `${hash(SCHEMA)}:${hash(SETUP_STEPS)}`;
 
 /** Small, stable string hash (FNV-1a) — only used to notice that the setup changed. */
@@ -338,8 +377,9 @@ function ensureSchema() {
     await seedDatabase(pool());
     const { seedPageContent } = await import("@/lib/server/page-content");
     await seedPageContent(pool());
-    const { seedBlogIfEmpty } = await import("@/lib/server/blog");
+    const { replaceBlogWithImported, seedBlogIfEmpty } = await import("@/lib/server/blog");
     await seedBlogIfEmpty(pool());
+    await replaceBlogWithImported(pool());
     const { enableFestivalPopups, renameSocialDomain, seedFestivalExamples, seedFestivalExamples2, seedSingleExamples, seedSocialIfEmpty } = await import("@/lib/server/social");
     await seedSocialIfEmpty(pool());
     await renameSocialDomain(pool());
@@ -347,6 +387,8 @@ function ensureSchema() {
     await seedFestivalExamples(pool());
     await seedFestivalExamples2(pool());
     await enableFestivalPopups(pool());
+    const { seedRolesIfEmpty } = await import("@/lib/server/roles");
+    await seedRolesIfEmpty(pool());
     await pool().query(
       "INSERT INTO app_meta (key, value) VALUES ('setup_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
       [SETUP_VERSION],

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Briefcase,
@@ -29,6 +29,7 @@ import {
   Share2,
   SlidersHorizontal,
   UserRoundSearch,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -82,6 +83,7 @@ const GROUPS: { title: string | null; items: NavItem[] }[] = [
     items: [
       { id: "settings", label: "Contact settings", icon: Mail, hint: "Emails, WhatsApp, reply time" },
       { id: "preferences", label: "Settings", icon: SlidersHorizontal, hint: "Formats, email (SMTP), backup & restore" },
+      { id: "users", label: "Users & roles", icon: Users, hint: "Who can sign in and what they can do" },
     ],
   },
 ];
@@ -96,9 +98,16 @@ const SEO_ADMIN: [string, string][] = [
   ["Contact", "contact"],
   ["Legal pages", "legal"],
 ];
+/** Whether an admin link leads to a section the user can open. */
+function allowedHref(href: string, allowed: string[]) {
+  if (href.startsWith("/admin/blog")) return allowed.includes("blog");
+  const tab = new URL(href, "http://x").searchParams.get("tab") ?? "overview";
+  return allowed.includes(tab);
+}
 const hrefFor = (id: string) => (id === "overview" ? "/admin" : `/admin?tab=${id}`);
 
 type Counts = { inquiries: number; applications: number };
+export type ShellUser = { name: string; login: string; roleLabel: string };
 
 /** Which section the current URL belongs to (sub-pages like /admin/blog/<slug> → "blog"). */
 function useCurrent() {
@@ -114,7 +123,24 @@ function useCurrent() {
 /* Shell                                                                */
 /* ------------------------------------------------------------------ */
 
-export function AdminShell({ user, counts, children }: { user: string; counts: Counts; children: ReactNode }) {
+/** Sidebar items whose website module is switched off (Admin → Settings → Website modules). */
+const OffModules = createContext<string[]>([]);
+/** Admin sections the signed-in user's role can open (everything else is left out of the menus). */
+const Allowed = createContext<string[]>([]);
+
+export function AdminShell({
+  user,
+  counts,
+  off = [],
+  allowed,
+  children,
+}: {
+  user: ShellUser;
+  counts: Counts;
+  off?: string[];
+  allowed: string[];
+  children: ReactNode;
+}) {
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
   const pathname = usePathname();
@@ -137,6 +163,8 @@ export function AdminShell({ user, counts, children }: { user: string; counts: C
   useEffect(() => setDrawer(false), [pathname]);
 
   return (
+    <Allowed.Provider value={allowed}>
+    <OffModules.Provider value={off}>
     <div className="admin-ui min-h-screen bg-surface-muted lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       {/* Sidebar (desktop) */}
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-gray-200/70 bg-background/70 backdrop-blur-xl lg:flex">
@@ -214,6 +242,8 @@ export function AdminShell({ user, counts, children }: { user: string; counts: C
         <CommandPalette open={palette} onClose={() => setPalette(false)} counts={counts} />
       </Suspense>
     </div>
+    </OffModules.Provider>
+    </Allowed.Provider>
   );
 }
 
@@ -226,7 +256,7 @@ function Crumb() {
     <p className="hidden min-w-0 items-center gap-2 truncate text-sm text-gray-500 lg:flex">
       <span>Admin</span>
       <span aria-hidden>/</span>
-      <span className={cn(!sub && "font-medium text-gray-900")}>{item?.label}</span>
+      <span className={cn(!sub && "font-medium text-gray-900")}>{item?.label ?? (current === "account" ? "My account" : "")}</span>
       {sub && (
         <>
           <span aria-hidden>/</span>
@@ -237,7 +267,7 @@ function Crumb() {
   );
 }
 
-function Sidebar({ user, counts, onSearch, onClose }: { user: string; counts: Counts; onSearch: () => void; onClose?: () => void }) {
+function Sidebar({ user, counts, onSearch, onClose }: { user: ShellUser; counts: Counts; onSearch: () => void; onClose?: () => void }) {
   // (onClose also closes the mobile drawer after picking a section)
   return (
     <>
@@ -264,12 +294,21 @@ function Sidebar({ user, counts, onSearch, onClose }: { user: string; counts: Co
         </Suspense>
       </nav>
       <div className="shrink-0 border-t border-gray-200/70 p-3">
-        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-primary font-display text-sm font-bold uppercase text-white">{user.charAt(0)}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-gray-900">{user}</span>
-            <span className="block text-xs text-gray-500">Administrator</span>
-          </span>
+        <div className="flex items-center gap-1 rounded-xl">
+          <Link
+            href="/admin?tab=account"
+            onClick={onClose}
+            title="My account"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-gray-100/80"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-primary font-display text-sm font-bold uppercase text-white">
+              {(user.name || user.login).charAt(0)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-gray-900">{user.name || user.login}</span>
+              <span className="block truncate text-xs text-gray-500">{user.roleLabel}</span>
+            </span>
+          </Link>
           <form action={logoutAction}>
             <button type="submit" className="inline-flex size-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-danger/10 hover:text-danger" aria-label="Sign out" title="Sign out">
               <LogOut className="size-4" />
@@ -282,16 +321,20 @@ function Sidebar({ user, counts, onSearch, onClose }: { user: string; counts: Co
 }
 
 function NavGroups({ counts, onNavigate }: { counts: Counts; onNavigate?: () => void }) {
+  const off = useContext(OffModules);
+  const allowed = useContext(Allowed);
   const current = useCurrent();
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed.includes(i.id)) })).filter((g) => g.items.length > 0);
   return (
     <div className="space-y-5">
-      {GROUPS.map((g) => (
+      {groups.map((g) => (
         <div key={g.title ?? "top"}>
           {g.title && <p className="mb-1.5 px-3 font-display text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-gray-400">{g.title}</p>}
           <ul className="space-y-0.5">
             {g.items.map(({ id, label, icon: Icon, badge }) => {
               const on = current === id;
               const n = badge ? counts[badge] : 0;
+              const disabled = off.includes(id);
               return (
                 <li key={id}>
                   <Link
@@ -305,7 +348,12 @@ function NavGroups({ counts, onNavigate }: { counts: Counts; onNavigate?: () => 
                   >
                     {on && <motion.span layoutId="admin-nav-active" className="absolute inset-0 rounded-xl bg-surface shadow-soft ring-1 ring-gray-200/80" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
                     <Icon className={cn("relative size-4", on && "text-primary-strong")} aria-hidden />
-                    <span className="relative flex-1 truncate">{label}</span>
+                    <span className={cn("relative flex-1 truncate", disabled && "opacity-60")}>{label}</span>
+                    {disabled && (
+                      <span className="relative rounded-full bg-gray-200/80 px-1.5 py-px text-[0.625rem] font-semibold uppercase tracking-wide text-gray-500" title="Switched off on the website (Settings → Website modules)">
+                        Off
+                      </span>
+                    )}
                     {n > 0 && <span className="relative rounded-full bg-gradient-primary px-1.5 py-px text-[0.6875rem] font-semibold text-white">{n}</span>}
                   </Link>
                 </li>
@@ -326,6 +374,7 @@ type Cmd = { id: string; label: string; hint: string; group: string; icon: Lucid
 
 function CommandPalette({ open, onClose, counts }: { open: boolean; onClose: () => void; counts: Counts }) {
   const router = useRouter();
+  const allowed = useContext(Allowed);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -362,9 +411,10 @@ function CommandPalette({ open, onClose, counts }: { open: boolean; onClose: () 
       { id: "new-article", label: "Write a new article", hint: "Opens the blog editor", group: "Actions", icon: PenSquare, href: "/admin/blog/new", keywords: "blog post create" },
       { id: "backup", label: "Back up or restore data", hint: "Export or import everything as JSON", group: "Actions", icon: SlidersHorizontal, href: "/admin?tab=preferences", keywords: "export import json backup" },
       { id: "smtp", label: "Email (SMTP) settings", hint: "Where inquiry notifications are sent from", group: "Actions", icon: Mail, href: "/admin?tab=preferences", keywords: "mail smtp mailjet notifications" },
+      { id: "account", label: "My account", hint: "Your name and password", group: "Actions", icon: Users, href: "/admin?tab=account", keywords: "password profile sign in" },
       { id: "site", label: "Open the website", hint: "In a new tab", group: "Actions", icon: ExternalLink, href: "/", external: true },
-    ],
-    [counts],
+    ].filter((c: Cmd) => c.external || allowedHref(c.href, allowed)),
+    [counts, allowed],
   );
 
   const results = useMemo(() => {

@@ -2,14 +2,15 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useFormState } from "react-dom";
-import { AlertTriangle, CalendarClock, CheckCircle2, Download, FileJson, Loader2, Mail, RefreshCw, Send, Upload, X } from "lucide-react";
-import { refreshWebsiteAction, savePreferencesAction, saveSmtpAction, sendTestEmailAction, type FormState } from "@/app/admin/actions";
+import { AlertTriangle, Blocks, CalendarClock, CheckCircle2, Download, FileJson, Loader2, Mail, RefreshCw, Send, Upload, X } from "lucide-react";
+import { refreshWebsiteAction, setModuleAction, savePreferencesAction, saveSmtpAction, sendTestEmailAction, type FormState } from "@/app/admin/actions";
 import { FormError, SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { MailStatus, SmtpView } from "@/lib/content/mail";
 import { DATE_FORMATS, formatDate, formatTime, TIME_FORMATS, type Preferences } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { MODULES, type ModuleKey, type Modules } from "@/lib/content/modules";
 
 /** Mirrors SECTIONS / SECTION_LABEL in lib/server/site-data.ts (server-only module). */
 const SECTIONS = [
@@ -27,11 +28,22 @@ type Section = (typeof SECTIONS)[number][0];
 
 const SAMPLE = new Date(2026, 10, 19, 14, 5);
 
-export function SiteSettings({ preferences, smtp, mailStatus }: { preferences: Preferences; smtp: SmtpView | null; mailStatus: MailStatus }) {
+export function SiteSettings({
+  preferences,
+  smtp,
+  mailStatus,
+  modules,
+}: {
+  preferences: Preferences;
+  smtp: SmtpView | null;
+  mailStatus: MailStatus;
+  modules: Modules;
+}) {
   return (
     // Two independent columns so a short card doesn't leave a gap beside a tall one.
     <div className="grid items-start gap-6 xl:grid-cols-2">
       <div className="grid gap-6">
+        <ModulesCard modules={modules} />
         <FormatsCard preferences={preferences} />
         <RefreshCard />
         <ExportCard />
@@ -41,6 +53,73 @@ export function SiteSettings({ preferences, smtp, mailStatus }: { preferences: P
         <ImportCard />
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Website modules                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Switch whole parts of the website on or off. Saved straight away; nothing is deleted. */
+function ModulesCard({ modules }: { modules: Modules }) {
+  const [state, setState] = useState(modules);
+  const [busy, setBusy] = useState<ModuleKey | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [, start] = useTransition();
+
+  const toggle = (key: ModuleKey) => {
+    const next = !state[key];
+    setState((s) => ({ ...s, [key]: next }));
+    setBusy(key);
+    setError(null);
+    start(async () => {
+      try {
+        await setModuleAction(key, next);
+      } catch {
+        setState((s) => ({ ...s, [key]: !next }));
+        setError("Couldn't save that change. Try again.");
+      } finally {
+        setBusy(null);
+      }
+    });
+  };
+
+  return (
+    <Card
+      icon={<Blocks className="size-5" />}
+      title="Website modules"
+      subtitle="Switch a whole part of the website off. Its pages disappear and links to it are removed; nothing is deleted and it stays editable here."
+    >
+      <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200/80">
+        {MODULES.map((m) => {
+          const on = state[m.key];
+          return (
+            <li key={m.key} className="flex items-center gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-sm font-medium", on ? "text-gray-900" : "text-gray-500")}>
+                  {m.label}
+                  {!on && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-[0.6875rem] font-normal text-gray-500">Off</span>}
+                </span>
+                <span className="block text-xs text-gray-500">{m.hint}</span>
+              </span>
+              {busy === m.key && <Loader2 className="size-4 animate-spin text-gray-400" aria-hidden />}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={`Show ${m.label} on the website`}
+                onClick={() => toggle(m.key)}
+                disabled={busy !== null}
+                className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60", on ? "bg-gradient-primary" : "bg-gray-300 dark:bg-gray-600")}
+              >
+                <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", on ? "left-[1.375rem]" : "left-0.5")} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p className="mt-3 text-sm font-medium text-danger" role="alert">{error}</p>}
+    </Card>
   );
 }
 

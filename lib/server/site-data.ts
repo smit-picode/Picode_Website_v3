@@ -183,6 +183,7 @@ const blogPostSchema = z.object({
   authorName: z.string().min(1).max(80),
   authorRole: z.string().max(80).default(""),
   cover: z.enum(COVER_STYLES),
+  coverImage: z.string().max(600).default(""),
   body: z.string().min(1).max(MAX_BODY),
   featured: z.boolean(),
   published: z.boolean(),

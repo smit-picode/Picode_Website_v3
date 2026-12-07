@@ -39,6 +39,7 @@ export function BlogEditor({ post, dateFormat }: { post: BlogPost | null; dateFo
   const [slugTouched, setSlugTouched] = useState(Boolean(post));
   const [category, setCategory] = useState<BlogCategory>(post?.category ?? "Engineering");
   const [cover, setCover] = useState<CoverStyle>(post?.cover ?? "orbits");
+  const [coverImage, setCoverImage] = useState(post?.coverImage ?? "");
   const [tags, setTags] = useState<string[]>(post?.tags ?? []);
   const [authorName, setAuthorName] = useState(post?.authorName ?? "Picode Engineering");
   const [authorRole, setAuthorRole] = useState(post?.authorRole ?? "");
@@ -74,6 +75,7 @@ export function BlogEditor({ post, dateFormat }: { post: BlogPost | null; dateFo
     fd.set("excerpt", excerpt);
     fd.set("category", category);
     fd.set("cover", cover);
+    fd.set("coverImage", coverImage);
     fd.set("tags", tags.join(", "));
     fd.set("authorName", authorName);
     fd.set("authorRole", authorRole);
@@ -152,7 +154,7 @@ export function BlogEditor({ post, dateFormat }: { post: BlogPost | null; dateFo
         {/* Writing canvas */}
         <div className="min-w-0 rounded-[1.75rem] border border-gray-200/80 bg-surface shadow-soft">
           <div className="relative overflow-hidden rounded-t-[1.75rem]">
-            <BlogCover style={cover} category={category} seed={slug || "preview"} label={category.split(" ")[0]} className="h-36 w-full sm:h-44" />
+            <BlogCover style={cover} image={coverImage.startsWith("https://") ? coverImage : undefined} category={category} seed={slug || "preview"} label={category.split(" ")[0]} className="h-36 w-full sm:h-44" />
           </div>
           <div className="px-5 pb-10 pt-8 sm:px-10 lg:px-14">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-strong">{category}</p>
@@ -246,6 +248,14 @@ export function BlogEditor({ post, dateFormat }: { post: BlogPost | null; dateFo
                 ))}
               </div>
             </div>
+            <Field label="Cover photo (optional)" hint="An https:// image link. Shown instead of the cover art." error={e.coverImage}>
+              <input
+                value={coverImage}
+                onChange={(ev) => (setCoverImage(ev.target.value), touch())}
+                placeholder="https://images.unsplash.com/…"
+                className={inputCls}
+              />
+            </Field>
             <Field label="Tags" hint="Press Enter or comma to add (up to 8)">
               <TagInput tags={tags} onChange={(t) => (setTags(t), touch())} />
             </Field>

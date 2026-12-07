@@ -13,12 +13,8 @@ import {
   type Screen,
 } from "@/lib/content/types";
 import { caseStudySchema, officeSchema, officeTitle, OPTIONAL_SETTINGS, siteSettingsSchema, type CaseStudy, type InquiryStatus } from "@/lib/content/types";
-import {
-  checkAdminCredentials,
-  endAdminSession,
-  requireAdmin,
-  startAdminSession,
-} from "@/lib/server/auth";
+import { checkCredentials, endAdminSession, requireAdmin, startAdminSession } from "@/lib/server/auth";
+import { permissionForPage } from "@/lib/content/roles";
 import { deleteUpload, saveUpload, UploadError } from "@/lib/server/media";
 import { clearReadCache } from "@/lib/server/db";
 import { SEO_PAGES } from "@/lib/content/seo";
@@ -60,6 +56,8 @@ import {
   setInquiryStatus,
   upsertOffice,
 } from "@/lib/server/store";
+import { MODULES, type ModuleKey } from "@/lib/content/modules";
+import { setModule } from "@/lib/server/modules";
 
 export type FormState = {
   ok?: boolean;
@@ -109,7 +107,7 @@ function refreshPublicSite() {
  * Returns the main pages so the browser can visit them once and have them rebuilt straight away.
  */
 export async function refreshWebsiteAction(): Promise<{ ok: true; paths: string[] } | { ok: false; error: string }> {
-  await requireAdmin();
+  await requireAdmin("settings");
   try {
     clearReadCache();
     refreshPublicSite();
@@ -120,10 +118,19 @@ export async function refreshWebsiteAction(): Promise<{ ok: true; paths: string[
   }
 }
 
+/** Admin → Settings → Website modules: switch a whole module on or off on the website. */
+export async function setModuleAction(key: string, on: boolean) {
+  await requireAdmin("settings");
+  const k = z.enum(MODULES.map((m) => m.key) as [ModuleKey, ...ModuleKey[]]).parse(key);
+  await setModule(k, z.boolean().parse(on));
+  refreshPublicSite();
+  revalidatePath("/admin", "layout");
+}
+
 /* ------------------------------- Auth ------------------------------- */
 
 const loginSchema = z.object({
-  email: z.string().trim().min(1, "Enter your username"),
+  email: z.string().trim().min(1, "Enter your email or username"),
   password: z.string().min(1, "Enter your password"),
   next: z.string().optional(),
 });
@@ -139,11 +146,10 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
 
   const { email, password, next } = parsed.data;
-  if (!(await checkAdminCredentials(email, password))) {
-    return { error: "Invalid username or password." };
-  }
+  const user = await checkCredentials(email, password);
+  if (!user) return { error: "Invalid username or password." };
 
-  await startAdminSession(email.trim().toLowerCase());
+  await startAdminSession(user);
   // Only allow redirects back into the admin area (no open redirects).
   redirect(next && /^\/admin(\/|$)/.test(next) && !next.startsWith("/admin/login") ? next : "/admin");
 }
@@ -158,13 +164,13 @@ export async function logoutAction() {
 const statusSchema = z.enum(["new", "read", "archived"]);
 
 export async function setInquiryStatusAction(id: string, status: InquiryStatus) {
-  await requireAdmin();
+  await requireAdmin("inquiries");
   await setInquiryStatus(z.string().uuid().parse(id), statusSchema.parse(status));
   revalidatePath("/admin");
 }
 
 export async function deleteInquiryAction(id: string) {
-  await requireAdmin();
+  await requireAdmin("inquiries");
   await deleteInquiry(z.string().uuid().parse(id));
   revalidatePath("/admin");
 }
@@ -182,7 +188,7 @@ function slugify(value: string) {
 }
 
 export async function saveOfficeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   return guarded(() => saveOfficeSave(formData));
 }
 
@@ -202,7 +208,7 @@ async function saveOfficeSave(formData: FormData): Promise<FormState> {
 }
 
 export async function deleteOfficeAction(id: string) {
-  await requireAdmin();
+  await requireAdmin("pages");
   await deleteOffice(z.string().min(1).parse(id));
   refreshPublicSite();
   revalidatePath("/admin");
@@ -211,7 +217,7 @@ export async function deleteOfficeAction(id: string) {
 /* ----------------------------- Settings ----------------------------- */
 
 export async function saveSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   return guarded(() => saveSettingsSave(formData));
 }
 
@@ -241,7 +247,7 @@ async function cleanUpMedia(paths: string[]) {
 }
 
 export async function saveCaseStudyAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   return guarded(() => saveCaseStudySave(formData));
 }
 
@@ -348,7 +354,7 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
 }
 
 export async function deleteCaseStudyAction(id: string) {
-  await requireAdmin();
+  await requireAdmin("pages");
   const removed: CaseStudy | undefined = await deleteCaseStudy(z.string().min(1).parse(id));
   if (removed) await cleanUpMedia(studyMedia(removed));
   refreshPublicSite();
@@ -356,14 +362,14 @@ export async function deleteCaseStudyAction(id: string) {
 }
 
 export async function moveCaseStudyAction(id: string, direction: -1 | 1) {
-  await requireAdmin();
+  await requireAdmin("pages");
   await moveCaseStudy(z.string().min(1).parse(id), z.union([z.literal(-1), z.literal(1)]).parse(direction));
   refreshPublicSite();
   revalidatePath("/admin");
 }
 
 export async function setCaseStudyPublishedAction(id: string, published: boolean) {
-  await requireAdmin();
+  await requireAdmin("pages");
   const study = await getCaseStudy(z.string().min(1).parse(id));
   if (!study) return;
   await upsertCaseStudy({ ...study, published: z.boolean().parse(published) });
@@ -381,7 +387,7 @@ function refreshCareers(jobIds: string[] = []) {
 }
 
 export async function saveJobAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("careers");
   return guarded(() => saveJobSave(formData));
 }
 
@@ -404,33 +410,33 @@ async function saveJobSave(formData: FormData): Promise<FormState> {
 }
 
 export async function setJobPublishedAction(id: string, published: boolean) {
-  await requireAdmin();
+  await requireAdmin("careers");
   const jobId = z.string().min(1).parse(id);
   await setJobPublished(jobId, z.boolean().parse(published));
   refreshCareers([jobId]);
 }
 
 export async function deleteJobAction(id: string) {
-  await requireAdmin();
+  await requireAdmin("careers");
   const jobId = z.string().min(1).parse(id);
   await deleteJob(jobId);
   refreshCareers([jobId]);
 }
 
 export async function moveJobAction(id: string, direction: -1 | 1) {
-  await requireAdmin();
+  await requireAdmin("careers");
   await moveJob(z.string().min(1).parse(id), z.union([z.literal(-1), z.literal(1)]).parse(direction));
   refreshCareers();
 }
 
 export async function setApplicationStatusAction(id: string, status: string) {
-  await requireAdmin();
+  await requireAdmin("careers");
   await setApplicationStatus(z.string().uuid().parse(id), z.enum(APPLICATION_STATUSES).parse(status));
   revalidatePath("/admin");
 }
 
 export async function deleteApplicationAction(id: string) {
-  await requireAdmin();
+  await requireAdmin("careers");
   await deleteApplication(z.string().uuid().parse(id));
   revalidatePath("/admin");
 }
@@ -443,7 +449,7 @@ const preferencesFormSchema = z.object({
 });
 
 export async function savePreferencesAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("settings");
   return guarded(() => savePreferencesSave(formData));
 }
 
@@ -461,7 +467,7 @@ async function savePreferencesSave(formData: FormData): Promise<FormState> {
 export type ServicesSaveState = { ok?: boolean; error?: string; message?: string; issues?: string[] };
 
 export async function saveServicesContentAction(json: string): Promise<ServicesSaveState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   return guarded(() => saveServicesContentSave(json));
 }
 
@@ -492,7 +498,7 @@ async function saveServicesContentSave(json: string): Promise<ServicesSaveState>
 }
 
 export async function resetServicesContentAction(): Promise<ServicesSaveState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   await resetServicesContent();
   refreshPublicSite();
   revalidatePath("/services");
@@ -503,7 +509,7 @@ export async function resetServicesContentAction(): Promise<ServicesSaveState> {
 /* ---------------------- Legal pages (privacy / terms) ---------------------- */
 
 export async function saveLegalContentAction(key: string, json: string): Promise<ServicesSaveState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   return guarded(() => saveLegalContentSave(key, json));
 }
 
@@ -534,7 +540,7 @@ async function saveLegalContentSave(key: string, json: string): Promise<Services
 }
 
 export async function resetLegalContentAction(key: string): Promise<ServicesSaveState> {
-  await requireAdmin();
+  await requireAdmin("pages");
   const k = z.enum(LEGAL_KEYS).safeParse(key);
   if (!k.success) return { error: "Unknown page." };
   await resetLegalDocument(k.data);
@@ -547,7 +553,7 @@ export async function resetLegalContentAction(key: string): Promise<ServicesSave
 /* ------------------------------- Email ------------------------------ */
 
 export async function saveSmtpAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("settings");
   return guarded(() => saveSmtpSave(formData));
 }
 
@@ -565,7 +571,7 @@ async function saveSmtpSave(formData: FormData): Promise<FormState> {
 }
 
 export async function sendTestEmailAction(to: string): Promise<{ ok: boolean; message: string }> {
-  await requireAdmin();
+  await requireAdmin("settings");
   const address = z.string().trim().email().safeParse(to);
   if (!address.success) return { ok: false, message: "Enter a valid email address to send the test to." };
   const ip = getClientIp(headers());
@@ -591,7 +597,7 @@ function refreshBlog(slugs: string[] = []) {
 }
 
 export async function saveBlogPostAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("blog");
   return guarded(() => saveBlogPostSave(formData));
 }
 
@@ -611,14 +617,14 @@ async function saveBlogPostSave(formData: FormData): Promise<FormState> {
 }
 
 export async function setBlogPostPublishedAction(slug: string, published: boolean) {
-  await requireAdmin();
+  await requireAdmin("blog");
   const s = z.string().min(1).max(90).parse(slug);
   await setPostPublished(s, z.boolean().parse(published));
   refreshBlog([s]);
 }
 
 export async function deleteBlogPostAction(slug: string) {
-  await requireAdmin();
+  await requireAdmin("blog");
   const s = z.string().min(1).max(90).parse(slug);
   await deletePost(s);
   refreshBlog([s]);
@@ -639,7 +645,7 @@ function dropBlankLines(v: unknown): unknown {
 export type PageSaveResult = { ok: true; message: string; doc?: Record<string, unknown> } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 export async function savePageContentAction(key: string, doc: unknown): Promise<PageSaveResult> {
-  await requireAdmin();
+  await requireAdmin(permissionForPage(key));
   const k = z.enum(PAGE_KEYS).safeParse(key);
   if (!k.success) return { ok: false, error: "Unknown page." };
   const parsed = PAGE_SCHEMAS[k.data].safeParse(dropBlankLines(doc));
@@ -660,7 +666,7 @@ export async function savePageContentAction(key: string, doc: unknown): Promise<
 }
 
 export async function resetPageContentAction(key: string): Promise<PageSaveResult> {
-  await requireAdmin();
+  await requireAdmin(permissionForPage(key));
   const k = z.enum(PAGE_KEYS).safeParse(key);
   if (!k.success) return { ok: false, error: "Unknown page." };
   await resetPageContent(k.data);

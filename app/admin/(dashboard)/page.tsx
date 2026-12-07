@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Database, Download, FileText, FolderKanban, Inbox, Mail, MailOpen, PenSquare, UserRoundSearch } from "lucide-react";
+import { ArrowRight, Briefcase, Database, Download, FileText, FolderKanban, Inbox, Lock, Mail, MailOpen, PenSquare, Share2, UserRoundSearch, Users } from "lucide-react";
+import { AccountPanel } from "@/components/admin/account-panel";
+import { UsersManager } from "@/components/admin/users-manager";
+import { canOpenTab, SUPER_ADMIN, type Permission } from "@/lib/content/roles";
+import { RolesManager } from "@/components/admin/roles-manager";
+import { listRoles } from "@/lib/server/roles";
+import { listUsers } from "@/lib/server/users";
 import { ApplicationsBoard } from "@/components/admin/applications-board";
 import { BlogManager } from "@/components/admin/blog-manager";
 import { CaseStudiesManager } from "@/components/admin/case-studies-manager";
@@ -30,6 +36,7 @@ import { PAGE_ADMIN_HREF, PAGE_KEYS, PAGE_LABELS, type PageKey } from "@/lib/con
 import { getPageContent, pageContentUpdatedAt } from "@/lib/server/page-content";
 import { getCaseStudies, getOffices, getPreferences, getSettings, getSmtp, listInquiries } from "@/lib/server/store";
 import { officePlace } from "@/lib/content/types";
+import { getModules } from "@/lib/server/modules";
 
 const TABS = [
   "overview",
@@ -49,14 +56,20 @@ const TABS = [
   "social",
   "settings",
   "preferences",
+  "users",
+  "account",
 ] as const;
 type Tab = (typeof TABS)[number];
 
 /** Tabs that are just one page's text. */
 const TEXT_TABS: Partial<Record<Tab, PageKey>> = { home: "home", about: "about", contact: "contact", navigation: "site", assistant: "assistant" };
 
-export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; job?: string; page?: string; view?: string; post?: string } }) {
-  await requireAdmin();
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: { tab?: string; job?: string; page?: string; view?: string; post?: string; denied?: string };
+}) {
+  const me = await requireAdmin();
   // Old addresses (the former "Pages" module and the "Jobs" tab) still work.
   if (searchParams.tab === "pages") {
     const k = (PAGE_KEYS as readonly string[]).includes(searchParams.page ?? "") ? (searchParams.page as PageKey) : "home";
@@ -64,11 +77,78 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
   }
   if (searchParams.tab === "jobs") redirect("/admin?tab=careers");
   const tab: Tab = (TABS as readonly string[]).includes(searchParams.tab ?? "") ? (searchParams.tab as Tab) : "overview";
+  // Sections outside this user's role (e.g. HR opening Inquiries from an old link).
+  if (!canOpenTab(me.permissions, tab)) return <NoAccess role={me.roleLabel} />;
+  const allowedTo = (perm: Permission) => me.permissions.includes(perm);
   const textView = searchParams.view === "text";
   const seoView = searchParams.view === "seo";
 
+  if (tab === "account") {
+    return (
+      <>
+        <PageTitle title="My account" subtitle="Your name and password." />
+        <AccountPanel name={me.name} login={me.login} roleLabel={me.roleLabel} permissions={me.permissions} />
+      </>
+    );
+  }
+
+  if (tab === "users") {
+    const rolesView = searchParams.view === "roles";
+    const [users, roles, prefs] = await Promise.all([listUsers(), listRoles(), getPreferences()]);
+    const subTabs = (
+      <nav aria-label="Views" className="-mt-3 mb-8 flex gap-1 border-b border-gray-200">
+        {[
+          { label: `Users (${users.length})`, href: "/admin?tab=users", on: !rolesView },
+          { label: `Roles (${roles.length})`, href: "/admin?tab=users&view=roles", on: rolesView },
+        ].map((v) => (
+          <Link
+            key={v.href}
+            href={v.href}
+            aria-current={v.on ? "page" : undefined}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors ${v.on ? "border-primary text-gray-900" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+          >
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+    );
+    const isSuper = me.role === SUPER_ADMIN;
+    return (
+      <>
+        <PageTitle
+          title="Users & roles"
+          subtitle={
+            rolesView
+              ? "Roles decide what each person can see and change. Edit them, or add your own."
+              : "Who can sign in to the admin and what each person can see and change."
+          }
+        />
+        {subTabs}
+        {rolesView ? (
+          <RolesManager roles={roles} />
+        ) : (
+          <UsersManager
+            meId={me.id}
+            isSuper={isSuper}
+            roles={roles.map(({ key, label, description }) => ({ key, label, description }))}
+            users={users.map((u) => ({
+              id: u.id,
+              login: u.login,
+              name: u.name,
+              email: u.email,
+              role: u.role,
+              roleLabel: u.roleLabel,
+              active: u.active,
+              lastLogin: u.lastLoginAt ? formatDateTime(u.lastLoginAt, prefs) : null,
+            }))}
+          />
+        )}
+      </>
+    );
+  }
+
   const [inquiries, offices, settings, caseStudies, preferences] = await Promise.all([
-    listInquiries(),
+    allowedTo("inquiries") ? listInquiries() : Promise.resolve([]),
     getOffices(),
     getSettings(),
     getCaseStudies(),
@@ -233,7 +313,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     return (
       <>
         <PageTitle title="Settings" subtitle="Date & time formats, email (SMTP), and exporting or importing the website's data." />
-        <SiteSettings preferences={preferences} smtp={smtpView} mailStatus={await mailStatus()} />
+        <SiteSettings preferences={preferences} smtp={smtpView} mailStatus={await mailStatus()} modules={await getModules()} />
       </>
     );
   }
@@ -269,28 +349,36 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
   }
 
   // Overview
-  const overviewApplications = (await listApplications().catch(() => [])).length;
+  const overviewApplications = allowedTo("careers") ? (await listApplications().catch(() => [])).length : 0;
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const newInquiries = inquiries.filter((q) => q.status === "new").length;
   const stats = [
-    { label: "Total inquiries", value: inquiries.length, icon: Inbox },
-    { label: "Unread", value: inquiries.filter((q) => q.status === "new").length, icon: Mail },
-    { label: "Last 7 days", value: inquiries.filter((q) => Date.parse(q.receivedAt) > weekAgo).length, icon: MailOpen },
-    { label: "Case studies", value: caseStudies.filter((c) => c.published).length, icon: FolderKanban },
-    { label: "Job applications", value: overviewApplications, icon: UserRoundSearch },
-  ];
+    { label: "Total inquiries", value: inquiries.length, icon: Inbox, need: "inquiries" as Permission },
+    { label: "Unread", value: inquiries.filter((q) => q.status === "new").length, icon: Mail, need: "inquiries" as Permission },
+    { label: "Last 7 days", value: inquiries.filter((q) => Date.parse(q.receivedAt) > weekAgo).length, icon: MailOpen, need: "inquiries" as Permission },
+    { label: "Case studies", value: caseStudies.filter((c) => c.published).length, icon: FolderKanban, need: "pages" as Permission },
+    { label: "Job applications", value: overviewApplications, icon: UserRoundSearch, need: "careers" as Permission },
+  ].filter((x) => allowedTo(x.need));
+  const quickActions = [
+    { href: "/admin?tab=inquiries", icon: Inbox, title: "Read inquiries", text: newInquiries ? `${newInquiries} waiting for a reply` : "You're all caught up", need: "inquiries" as Permission },
+    { href: "/admin?tab=applications", icon: UserRoundSearch, title: "Review applications", text: "Applicants and resumes", need: "careers" as Permission },
+    { href: "/admin/blog/new", icon: PenSquare, title: "Write an article", text: "Opens the blog editor", need: "blog" as Permission },
+    { href: "/admin?tab=home", icon: FileText, title: "Edit the homepage", text: "Hero, offerings, tech stack…", need: "pages" as Permission },
+    { href: "/admin?tab=case-studies", icon: FolderKanban, title: "Add a case study", text: "Show off a shipped project", need: "pages" as Permission },
+    { href: "/admin?tab=careers", icon: Briefcase, title: "Post a job", text: "Add a role to the careers page", need: "careers" as Permission },
+    { href: "/admin?tab=social", icon: Share2, title: "Make a social post", text: "LinkedIn posts and carousels", need: "social" as Permission },
+    { href: "/admin?tab=users", icon: Users, title: "Manage users", text: "Who can sign in and their roles", need: "users" as Permission },
+  ]
+    .filter((x) => allowedTo(x.need))
+    .slice(0, 4);
 
   return (
     <>
       <PageTitle title="Overview" subtitle="A quick look at what's happening on the website. Press Ctrl K anywhere to jump to a section." />
+      {searchParams.denied && <DeniedNote role={me.roleLabel} />}
 
       <section aria-label="Quick actions" className="mb-8 grid gap-3 sm:grid-cols-2">
-        {[
-          { href: "/admin?tab=inquiries", icon: Inbox, title: "Read inquiries", text: newInquiries ? `${newInquiries} waiting for a reply` : "You're all caught up" },
-          { href: "/admin/blog/new", icon: PenSquare, title: "Write an article", text: "Opens the blog editor" },
-          { href: "/admin?tab=home", icon: FileText, title: "Edit the homepage", text: "Hero, offerings, tech stack…" },
-          { href: "/admin?tab=case-studies", icon: FolderKanban, title: "Add a case study", text: "Show off a shipped project" },
-        ].map(({ href, icon: Icon, title, text }) => (
+        {quickActions.map(({ href, icon: Icon, title, text }) => (
           <Link
             key={title}
             href={href}
@@ -323,6 +411,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
       </div>
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
+        {allowedTo("inquiries") && (
         <section className="rounded-2xl border border-gray-100 bg-surface p-6 shadow-soft lg:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="text-h3">Latest inquiries</h2>
@@ -357,7 +446,9 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
             </ul>
           )}
         </section>
+        )}
 
+        {allowedTo("pages") && (
         <section className="rounded-2xl border border-gray-100 bg-surface p-6 shadow-soft">
           <div className="flex items-center justify-between">
             <h2 className="text-h3">Offices</h2>
@@ -384,6 +475,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
             </p>
           </div>
         </section>
+        )}
       </div>
     </>
   );
@@ -445,6 +537,29 @@ async function loadCareers() {
     console.error("[admin] Careers data unavailable:", error);
     return null;
   }
+}
+
+function NoAccess({ role }: { role: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-gray-200 bg-surface p-10 text-center">
+      <Lock className="mx-auto size-8 text-gray-300" aria-hidden />
+      <p className="mt-3 font-semibold text-gray-900">You don&apos;t have access to this section</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
+        Your role ({role}) can&apos;t open it. Ask a Super Admin if you need access.
+      </p>
+      <Link href="/admin" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary-strong hover:underline">
+        Back to overview <ArrowRight className="size-3.5" aria-hidden />
+      </Link>
+    </div>
+  );
+}
+
+function DeniedNote({ role }: { role: string }) {
+  return (
+    <p role="alert" className="-mt-4 mb-6 flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-700">
+      <Lock className="size-4 shrink-0" aria-hidden /> That needs more access than your role ({role}) has. Ask a Super Admin if you need it.
+    </p>
+  );
 }
 
 function CareersUnavailable() {

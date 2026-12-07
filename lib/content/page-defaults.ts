@@ -4,6 +4,9 @@ import { defaultHomeContent } from "@/lib/content/home-defaults";
 import { iconName } from "@/lib/content/icon-registry";
 import {
   DEFAULT_ASSISTANT_WELCOME,
+  DEFAULT_FOOTER_CTA,
+  DEFAULT_FOOTER_LEGAL,
+  DEFAULT_FOOTER_SOCIAL,
   type AboutContent,
   type BlogPageContent,
   type CareersContent,
@@ -102,6 +105,11 @@ const site: SiteContent = {
   footer: {
     description: "An AI-native software engineering company. We design, build and run digital products that help businesses grow.",
     groups: footerNav.map((g) => ({ title: g.title, items: g.items.map((i) => ({ ...i })) })),
+    showEmails: true,
+    social: DEFAULT_FOOTER_SOCIAL.map((l) => ({ ...l })),
+    showOffices: true,
+    cta: { ...DEFAULT_FOOTER_CTA },
+    legal: DEFAULT_FOOTER_LEGAL.map((l) => ({ ...l })),
   },
 };
 

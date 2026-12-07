@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/server/auth";
+import { adminWith } from "@/lib/server/auth";
 import { buildExport, SECTIONS, type Section } from "@/lib/server/site-data";
 
 export const runtime = "nodejs";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /admin/data/export?sections=offices,jobs&files=1 → JSON download. */
 export async function GET(req: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await adminWith("settings"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const url = new URL(req.url);
   const requested = (url.searchParams.get("sections") ?? SECTIONS.join(","))

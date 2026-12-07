@@ -17,6 +17,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "hero",
         title: "Hero",
+        hideable: true,
         description: "The first screen: headline, intro, buttons and the three short stats.",
         fields: [
           t("line1", "Headline, line 1", { accent: true }),
@@ -30,6 +31,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
             key: "stats",
             label: "Stats",
             max: 3,
+            hideable: true,
             itemTitle: (i) => `${str(i.value)} · ${str(i.label)}`,
             newItem: () => ({ value: "New", label: "Label" }),
             fields: [t("value", "Value"), t("label", "Label")],
@@ -39,6 +41,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "offerings",
         title: "Core offerings",
+        hideable: true,
         description: "The rotating sentence and the list of offerings, each with its own animation.",
         fields: [
           t("eyebrow", "Small label"),
@@ -48,6 +51,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
             key: "items",
             label: "Offerings",
             max: 8,
+            hideable: true,
             itemTitle: (i) => str(i.title),
             newItem: () => ({ icon: "Sparkles", will: "Do something new", title: "New offering", description: "What this offering does for clients.", points: ["Point one"], scene: "apps" }),
             fields: [
@@ -64,6 +68,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "lifecycle",
         title: "AI-driven lifecycle",
+        hideable: true,
         description: "The five phases on the road, from discovery to launch.",
         fields: [
           ...heading(),
@@ -97,6 +102,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "techStack",
         title: "Tech stack",
+        hideable: true,
         description: "Six layers, one per 3D scene. The first eight tools of each are shown around the scene.",
         fields: [
           ...heading(),
@@ -128,10 +134,11 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
           },
         ],
       },
-      { key: "caseStudies", title: "Case studies heading", description: "The projects themselves are edited under Case studies in the sidebar.", fields: heading() },
+      { key: "caseStudies", title: "Case studies heading", hideable: true, description: "The projects themselves are edited under Case studies in the sidebar.", fields: heading() },
       {
         key: "closing",
         title: "Closing call to action",
+        hideable: true,
         fields: [t("title", "Title"), area("body", "Text", 2), t("primaryLabel", "Button text"), t("whatsappLabel", "WhatsApp button text"), area("whatsappMessage", "WhatsApp pre-filled message", 2)],
       },
     ],
@@ -140,15 +147,17 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
   /* ------------------------------ About ----------------------------- */
   about: {
     sections: [
-      { key: "hero", title: "Page header", fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description")] },
+      { key: "hero", title: "Page header", hideable: true, fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description")] },
       {
         key: "mission",
         title: "Mission",
+        hideable: true,
         fields: [t("label", "Label"), area("text", "Mission statement"), { kind: "lines", key: "highlights", label: "Words to highlight", hint: "One per line; they light up as you scroll" }],
       },
       {
         key: "offerings",
         title: "What we do",
+        hideable: true,
         fields: [
           ...heading(),
           {
@@ -156,6 +165,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
             key: "items",
             label: "Offerings",
             max: 8,
+            hideable: true,
             itemTitle: (i) => str(i.title),
             newItem: () => ({ icon: "Sparkles", title: "New offering", tagline: "One line about it." }),
             fields: [t("title", "Title"), { kind: "icon", key: "icon", label: "Icon" }, area("tagline", "Tagline", 2)],
@@ -165,14 +175,16 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "values",
         title: "Our values",
+        hideable: true,
         fields: [
           ...heading(),
-          { kind: "repeater", key: "items", label: "Values", max: 8, itemTitle: (i) => str(i.title), newItem: () => ({ title: "New value", body: "What it means." }), fields: titleBody() },
+          { kind: "repeater", key: "items", label: "Values", max: 8, hideable: true, itemTitle: (i) => str(i.title), newItem: () => ({ title: "New value", body: "What it means." }), fields: titleBody() },
         ],
       },
       {
         key: "why",
         title: "Why Picode",
+        hideable: true,
         fields: [
           ...heading(),
           area("description", "Description", 2),
@@ -181,6 +193,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
             key: "items",
             label: "Reasons",
             max: 8,
+            hideable: true,
             itemTitle: (i) => str(i.title),
             newItem: () => ({ icon: "Sparkles", title: "New reason", body: "Why it matters." }),
             fields: [t("title", "Title"), { kind: "icon", key: "icon", label: "Icon" }, area("body", "Text", 2)],
@@ -189,17 +202,17 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       },
       {
         key: null,
-        title: "Offices & closing banner",
+        title: "Offices",
         description: "Office addresses are managed in Admin → Offices.",
-        fields: [
-          t("officesLabel", "Offices label"),
-          {
-            kind: "group",
-            key: "cta",
-            label: "Closing banner",
-            fields: [t("title", "Title", { wide: true }), area("body", "Text", 2), t("primaryLabel", "Main button text"), { kind: "link", key: "secondary", label: "Second button", optional: true }],
-          },
-        ],
+        hideable: true,
+        hideKey: "offices",
+        fields: [t("officesLabel", "Offices label")],
+      },
+      {
+        key: "cta",
+        title: "Closing banner",
+        hideable: true,
+        fields: [t("title", "Title", { wide: true }), area("body", "Text", 2), t("primaryLabel", "Main button text"), { kind: "link", key: "secondary", label: "Second button", optional: true }],
       },
     ],
   },
@@ -210,15 +223,17 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "hero",
         title: "Page header",
+        hideable: true,
         fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description"), { kind: "link", key: "primaryCta", label: "Main button" }, { kind: "link", key: "secondaryCta", label: "Second button" }],
       },
-      { key: "chapters", title: "Core services heading", fields: [...heading(), area("description", "Intro", 2)] },
-      { key: "industries", title: "Industries heading", fields: [...heading(), area("description", "Intro", 2)] },
-      { key: "engagements", title: "Engagement models heading", fields: [...heading(), area("description", "Intro", 2)] },
-      { key: "faq", title: "FAQ heading", fields: [...heading(), area("description", "Intro", 2), t("buttonLabel", "Button text")] },
+      { key: "chapters", title: "Core services heading", description: "Show or hide this section under Services & sections.", fields: [...heading(), area("description", "Intro", 2)] },
+      { key: "industries", title: "Industries heading", description: "Show or hide this section under Services & sections.", fields: [...heading(), area("description", "Intro", 2)] },
+      { key: "engagements", title: "Engagement models heading", description: "Show or hide this section under Services & sections.", fields: [...heading(), area("description", "Intro", 2)] },
+      { key: "faq", title: "FAQ heading", description: "Show or hide this section under Services & sections.", fields: [...heading(), area("description", "Intro", 2), t("buttonLabel", "Button text")] },
       {
         key: "cta",
         title: "Closing banner",
+        hideable: true,
         fields: [t("label", "Small label"), t("title", "Title", { wide: true }), area("description", "Text", 2), { kind: "link", key: "primaryCta", label: "Main button" }, { kind: "link", key: "secondaryCta", label: "Second button" }],
       },
     ],
@@ -229,10 +244,12 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
     sections: [
       {
         key: "brief",
-        title: "Project brief heading",
+        title: "Project brief",
+        description: "The heading and the project brief form.",
+        hideable: true,
         fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true }), area("description", "Intro", 3, "{reply} becomes the reply time from Contact settings, e.g. “within one business day”")],
       },
-      { key: "offices", title: "Offices heading", description: "The offices themselves are edited under Offices in the sidebar.", fields: [...heading(), area("description", "Intro", 2)] },
+      { key: "offices", title: "Offices", description: "The globe, office cards and direct emails. The offices themselves are edited under Offices in the sidebar.", hideable: true, fields: [...heading(), area("description", "Intro", 2)] },
     ],
   },
 
@@ -255,11 +272,12 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
   /* ----------------------------- Careers ---------------------------- */
   careers: {
     sections: [
-      { key: "hero", title: "Page header", fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description")] },
-      { key: "openings", title: "Open roles heading", description: "The roles themselves are edited under Careers → Job posts.", fields: heading() },
+      { key: "hero", title: "Page header", hideable: true, fields: [t("eyebrow", "Small label"), t("title", "Title", { accent: true, wide: true }), area("description", "Description")] },
+      { key: "openings", title: "Open roles", description: "The list of roles. The roles themselves are edited under Careers → Job posts.", hideable: true, fields: heading() },
       {
         key: "talentPool",
         title: "Talent pool",
+        hideable: true,
         fields: [
           t("eyebrow", "Small label"),
           t("titleWithJobs", "Title when roles are open", { accent: true, wide: true }),
@@ -267,13 +285,14 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
           area("body", "Text"),
         ],
       },
-      { key: "perks", title: "Perks", fields: [t("label", "Label"), t("title", "Title"), { kind: "lines", key: "items", label: "Perks", hint: "One per line" }] },
+      { key: "perks", title: "Perks", hideable: true, fields: [t("label", "Label"), t("title", "Title"), { kind: "lines", key: "items", label: "Perks", hint: "One per line" }] },
       {
         key: "values",
         title: "How we work",
+        hideable: true,
         fields: [
           t("label", "Label"),
-          { kind: "repeater", key: "items", label: "Principles", max: 8, itemTitle: (i) => str(i.title), newItem: () => ({ title: "New principle", body: "What it means." }), fields: titleBody() },
+          { kind: "repeater", key: "items", label: "Principles", max: 8, hideable: true, itemTitle: (i) => str(i.title), newItem: () => ({ title: "New principle", body: "What it means." }), fields: titleBody() },
         ],
       },
     ],
@@ -343,6 +362,7 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
             key: "nav",
             label: "Links",
             max: 8,
+            hideable: true,
             itemTitle: (i) => `${str(i.label)} → ${str(i.href)}`,
             newItem: () => ({ label: "New link", href: "/" }),
             fields: [t("label", "Text"), t("href", "Link")],
@@ -352,27 +372,67 @@ export const PAGE_FORMS: Record<PageKey, PageFormDef> = {
       {
         key: "footer",
         title: "Footer",
+        description: "Everything in the footer. Switch off what you don't want shown; nothing is deleted.",
         fields: [
           area("description", "Company description", 2),
           {
+            kind: "toggle",
+            key: "showEmails",
+            label: "Show email addresses",
+            hint: "The general and sales emails from Contact settings (each also follows its own switch there).",
+          },
+          {
+            kind: "repeater",
+            key: "social",
+            label: "Social links",
+            max: 6,
+            hideable: true,
+            hint: "The icon follows the site: LinkedIn, X, Instagram, Facebook, YouTube, GitHub…",
+            itemTitle: (i) => `${str(i.label)} → ${str(i.href)}`,
+            newItem: () => ({ label: "Instagram", href: "https://www.instagram.com/" }),
+            addLabel: "Add social link",
+            fields: [t("label", "Text"), t("href", "Link")],
+          },
+          {
             kind: "repeater",
             key: "groups",
-            label: "Link groups",
+            label: "Link columns",
             max: 4,
+            hideable: true,
             itemTitle: (i) => str(i.title),
-            newItem: () => ({ title: "New group", items: [{ label: "Link", href: "/" }] }),
+            newItem: () => ({ title: "New column", items: [{ label: "Link", href: "/" }] }),
+            addLabel: "Add column",
             fields: [
-              t("title", "Group title"),
+              t("title", "Column title"),
               {
                 kind: "repeater",
                 key: "items",
                 label: "Links",
                 max: 10,
+                hideable: true,
                 itemTitle: (i) => `${str(i.label)} → ${str(i.href)}`,
                 newItem: () => ({ label: "New link", href: "/" }),
                 fields: [t("label", "Text"), t("href", "Link")],
               },
             ],
+          },
+          { kind: "toggle", key: "showOffices", label: "Show the Offices column", hint: "Offices come from Admin → Offices." },
+          {
+            kind: "group",
+            key: "cta",
+            label: "Link under the offices",
+            fields: [t("label", "Text"), t("href", "Link"), { kind: "toggle", key: "hidden", label: "Show this link", invert: true }],
+          },
+          {
+            kind: "repeater",
+            key: "legal",
+            label: "Bottom bar links",
+            max: 6,
+            hideable: true,
+            hint: "Next to the copyright line.",
+            itemTitle: (i) => `${str(i.label)} → ${str(i.href)}`,
+            newItem: () => ({ label: "New link", href: "/" }),
+            fields: [t("label", "Text"), t("href", "Link")],
           },
         ],
       },

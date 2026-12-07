@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/server/auth";
+import { adminWith } from "@/lib/server/auth";
 import { listInquiries } from "@/lib/server/store";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ function cell(value: string | undefined | null) {
 }
 
 export async function GET() {
-  if (!(await getAdminSession())) {
+  if (!(await adminWith("inquiries"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -6,6 +6,9 @@ import { ScrollProgress } from "@/components/motion/scroll-progress";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { getPageContent } from "@/lib/server/page-content";
 import { getPublicSettings, getWhatsAppNumber } from "@/lib/server/store";
+import { shownItems } from "@/lib/content/page-content";
+import { getModules } from "@/lib/server/modules";
+import { linkEnabled } from "@/lib/content/modules";
 
 // Page content lives in the database (each page has its own entry in the admin sidebar). Admin saves refresh pages immediately;
 // this also picks up changes made any other way within a minute.
@@ -14,7 +17,7 @@ export const revalidate = 60;
 /** Public marketing site chrome (the /admin area has its own layout). */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   // The assistant's WhatsApp button: the number set in admin, else the HQ phone (none if switched off).
-  const [settings, whatsapp, site] = await Promise.all([getPublicSettings(), getWhatsAppNumber(), getPageContent("site")]);
+  const [settings, whatsapp, site, modules] = await Promise.all([getPublicSettings(), getWhatsAppNumber(), getPageContent("site"), getModules()]);
 
   return (
     <>
@@ -26,12 +29,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </a>
       <SmoothScroll />
       <ScrollProgress />
-      <Navbar nav={site.nav} />
+      <Navbar nav={shownItems(site.nav).filter((l) => linkEnabled(modules, l.href))} />
       <main id="main" className="flex-1">
         {children}
       </main>
       <Footer />
-      <JarvisLauncher whatsapp={whatsapp} responseTime={settings.responseTime} />
+      {modules.assistant && <JarvisLauncher whatsapp={whatsapp} responseTime={settings.responseTime} />}
       <FestivalPopup />
     </>
   );

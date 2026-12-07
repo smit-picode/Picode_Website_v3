@@ -13,7 +13,7 @@ const idSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 export type SocialSaveResult = { ok: true; post: SocialPost } | { ok: false; error: string };
 
 export async function saveSocialPostAction(input: unknown): Promise<SocialSaveResult> {
-  await requireAdmin();
+  await requireAdmin("social");
   const parsed = socialPostInputSchema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -25,7 +25,7 @@ export async function saveSocialPostAction(input: unknown): Promise<SocialSaveRe
 }
 
 export async function duplicateSocialPostAction(id: unknown): Promise<SocialSaveResult> {
-  await requireAdmin();
+  await requireAdmin("social");
   const source = await getSocialPost(idSchema.parse(id));
   if (!source) return { ok: false, error: "That post no longer exists." };
   const post = await saveSocialPost({
@@ -39,7 +39,7 @@ export async function duplicateSocialPostAction(id: unknown): Promise<SocialSave
 }
 
 export async function deleteSocialPostAction(id: unknown) {
-  await requireAdmin();
+  await requireAdmin("social");
   await deleteSocialPost(idSchema.parse(id));
   revalidatePath("/admin");
 }

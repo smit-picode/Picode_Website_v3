@@ -21,6 +21,27 @@ const href = z
 const link = z.object({ label: req(40), href });
 const list = (max: number, itemMax = 120) => z.array(req(itemMax)).max(max);
 
+/*
+ * Show / hide (Admin → each page). Nothing is deleted: a hidden section or item stays in the
+ * admin, switched off, and simply isn't rendered on the website.
+ */
+/** On a list item: true = not shown on the website. */
+const hiddenFlag = { hidden: z.boolean().optional() };
+/** On a page: keys of the top-level sections that are switched off. */
+const hiddenSections = { hidden: z.array(z.string().trim().max(40)).max(30).optional() };
+/** A link that can be switched off (navigation, footer). */
+const toggleLink = link.extend(hiddenFlag);
+
+/** Is this section of the page switched on? */
+export function sectionShown(content: { hidden?: string[] }, key: string) {
+  return !content.hidden?.includes(key);
+}
+
+/** The items that are switched on. */
+export function shownItems<T extends { hidden?: boolean }>(items: T[]): T[] {
+  return items.filter((i) => !i.hidden);
+}
+
 /* ------------------------------- Home ------------------------------- */
 
 export const OFFERING_SCENES = ["modernize", "apps", "automation", "data", "design", "cloud"] as const;
@@ -34,7 +55,7 @@ export const homeContentSchema = z.object({
     introEmphasis: text(160),
     primaryCta: link,
     secondaryCta: link,
-    stats: z.array(z.object({ value: req(20), label: req(40) })).max(3),
+    stats: z.array(z.object({ value: req(20), label: req(40), ...hiddenFlag })).max(3),
   }),
   offerings: z.object({
     eyebrow: req(40),
@@ -48,6 +69,7 @@ export const homeContentSchema = z.object({
           description: req(320),
           points: list(4, 60),
           scene: z.enum(OFFERING_SCENES),
+          ...hiddenFlag,
         }),
       )
       .min(1)
@@ -111,6 +133,7 @@ export const homeContentSchema = z.object({
     whatsappLabel: req(40),
     whatsappMessage: req(200),
   }),
+  ...hiddenSections,
 });
 export type HomeContent = z.infer<typeof homeContentSchema>;
 
@@ -121,11 +144,12 @@ const heading = z.object({ eyebrow: req(40), title: req(100) });
 export const aboutContentSchema = z.object({
   hero: z.object({ eyebrow: req(40), title: req(120), description: req(400) }),
   mission: z.object({ label: req(40), text: req(400), highlights: list(6, 30) }),
-  offerings: heading.extend({ items: z.array(z.object({ icon, title: req(50), tagline: req(160) })).min(1).max(8) }),
-  values: heading.extend({ items: z.array(z.object({ title: req(60), body: req(240) })).min(1).max(8) }),
-  why: heading.extend({ description: req(320), items: z.array(z.object({ icon, title: req(60), body: req(240) })).min(1).max(8) }),
+  offerings: heading.extend({ items: z.array(z.object({ icon, title: req(50), tagline: req(160), ...hiddenFlag })).min(1).max(8) }),
+  values: heading.extend({ items: z.array(z.object({ title: req(60), body: req(240), ...hiddenFlag })).min(1).max(8) }),
+  why: heading.extend({ description: req(320), items: z.array(z.object({ icon, title: req(60), body: req(240), ...hiddenFlag })).min(1).max(8) }),
   officesLabel: req(40),
   cta: z.object({ title: req(100), body: req(260), primaryLabel: req(40), secondary: link.nullable() }),
+  ...hiddenSections,
 });
 export type AboutContent = z.infer<typeof aboutContentSchema>;
 
@@ -136,7 +160,8 @@ export const careersContentSchema = z.object({
   openings: heading,
   talentPool: z.object({ eyebrow: req(40), titleWithJobs: req(100), titleNoJobs: req(100), body: req(400) }),
   perks: z.object({ label: req(40), title: req(80), items: list(12, 120).min(1) }),
-  values: z.object({ label: req(40), items: z.array(z.object({ title: req(60), body: req(240) })).min(1).max(8) }),
+  values: z.object({ label: req(40), items: z.array(z.object({ title: req(60), body: req(240), ...hiddenFlag })).min(1).max(8) }),
+  ...hiddenSections,
 });
 export type CareersContent = z.infer<typeof careersContentSchema>;
 
@@ -177,12 +202,30 @@ export type AssistantContent = z.infer<typeof assistantContentSchema>;
 
 /* ------------------------------- Site ------------------------------- */
 
+export const DEFAULT_FOOTER_SOCIAL = [{ label: "LinkedIn", href: "https://www.linkedin.com/company/picode-llc/" }];
+export const DEFAULT_FOOTER_CTA = { label: "Start a project", href: "/contact" };
+export const DEFAULT_FOOTER_LEGAL = [
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Terms and Conditions", href: "/terms" },
+  { label: "Sitemap", href: "/sitemap" },
+];
+
 export const siteContentSchema = z.object({
   /** Main navigation (header and mobile menu). */
-  nav: z.array(link).min(1).max(8),
+  nav: z.array(toggleLink).min(1).max(8),
   footer: z.object({
     description: req(300),
-    groups: z.array(z.object({ title: req(40), items: z.array(link).max(10) })).max(4),
+    groups: z.array(z.object({ title: req(40), items: z.array(toggleLink).max(10), ...hiddenFlag })).max(4),
+    /** The general and sales emails under the description (each also follows Contact settings). */
+    showEmails: z.boolean().default(true),
+    /** Social profiles under the emails; the icon follows the site (LinkedIn, X, Instagram…). */
+    social: z.array(toggleLink).max(6).default(DEFAULT_FOOTER_SOCIAL),
+    /** The Offices column (offices come from Admin → Offices). */
+    showOffices: z.boolean().default(true),
+    /** The link under the offices. */
+    cta: toggleLink.default(DEFAULT_FOOTER_CTA),
+    /** Small links in the bottom bar, next to the copyright. */
+    legal: z.array(toggleLink).max(6).default(DEFAULT_FOOTER_LEGAL),
   }),
 });
 export type SiteContent = z.infer<typeof siteContentSchema>;
@@ -199,6 +242,7 @@ export const servicesPageContentSchema = z.object({
   engagements: sectionCopy,
   faq: sectionCopy.extend({ buttonLabel: req(40) }),
   cta: z.object({ label: req(40), title: req(120), description: req(240), primaryCta: link, secondaryCta: link }),
+  ...hiddenSections,
 });
 export type ServicesPageContent = z.infer<typeof servicesPageContentSchema>;
 
@@ -208,6 +252,7 @@ export const contactContentSchema = z.object({
   /** {reply} becomes "within one business day" (from the response time in contact settings). */
   brief: z.object({ eyebrow: req(40), title: req(100), description: req(300) }),
   offices: sectionCopy,
+  ...hiddenSections,
 });
 export type ContactContent = z.infer<typeof contactContentSchema>;
 

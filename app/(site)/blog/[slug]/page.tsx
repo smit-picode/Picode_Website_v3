@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 import { getPost, listPosts } from "@/lib/server/blog";
 import { getPreferences } from "@/lib/server/store";
 import { siteConfig } from "@/lib/site";
+import { requireModule } from "@/lib/server/modules";
 
 // Cached (ISR, see the site layout's revalidate); admin saves refresh it straight away.
 // No pages are built ahead of time: each one is rendered on its first visit, then served from cache.
@@ -44,6 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogPostPage({ params }: Props) {
+  await requireModule("blog");
   const post = await load(params.slug);
   if (!post) notFound();
   const [all, prefs] = await Promise.all([listPosts().catch(() => [] as BlogPost[]), getPreferences()]);
@@ -99,7 +101,7 @@ export default async function BlogPostPage({ params }: Props) {
       {/* Cover */}
       <Container>
         <Reveal>
-          <BlogCover style={post.cover} category={post.category} seed={post.slug} label={post.category.split(" ")[0]} className="aspect-[21/9] w-full rounded-[2rem] shadow-float" />
+          <BlogCover style={post.cover} image={post.coverImage} category={post.category} seed={post.slug} label={post.category.split(" ")[0]} className="aspect-[21/9] w-full rounded-[2rem] shadow-float" />
         </Reveal>
       </Container>
 
@@ -164,7 +166,7 @@ export default async function BlogPostPage({ params }: Props) {
                     <Link href={`/blog/${p.slug}`} className="group block">
                       <div className="aspect-[16/10] overflow-hidden rounded-2xl ring-1 ring-black/5">
                         <div className="size-full transition-transform duration-700 group-hover:scale-110">
-                          <BlogCover style={p.cover} category={p.category} seed={p.slug} className="size-full" />
+                          <BlogCover style={p.cover} image={p.coverImage} category={p.category} seed={p.slug} className="size-full" />
                         </div>
                       </div>
                       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-primary-strong">{p.category}</p>
