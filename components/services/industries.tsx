@@ -99,7 +99,7 @@ export function IndustriesExplorer() {
                   <div className="flex flex-wrap items-end justify-between gap-6">
                     <div className="max-w-xl">
                       <p className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-white/70">{ind.kicker}</p>
-                      <h3 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">{ind.name}</h3>
+                      <h3 className="mt-2 font-display text-2xl font-semibold text-white sm:text-3xl">{ind.name}</h3>
                       <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">{ind.intro}</p>
                     </div>
                     <div className="rounded-2xl bg-white/15 px-4 py-3 backdrop-blur">
