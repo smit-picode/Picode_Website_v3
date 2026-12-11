@@ -209,6 +209,16 @@ CREATE TABLE IF NOT EXISTS media (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Resized WebP copies of those images (made once per width, then served from here and the CDN).
+CREATE TABLE IF NOT EXISTS media_variants (
+  name       TEXT NOT NULL REFERENCES media (name) ON DELETE CASCADE,
+  width      INTEGER NOT NULL,
+  mime_type  TEXT NOT NULL,
+  data       BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (name, width)
+);
+
 -- Editable page content and settings (services page, contact settings, preferences, SMTP…) as JSON documents.
 CREATE TABLE IF NOT EXISTS site_content (
   key        TEXT PRIMARY KEY,

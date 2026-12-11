@@ -15,6 +15,7 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
+  Link2,
   Pencil,
   Plus,
   Trash2,
@@ -31,7 +32,7 @@ import { SavedToast, SaveButton } from "@/components/admin/form-bits";
 import { DeviceStage, ProjectMark } from "@/components/case-studies/devices";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { legacyFromScreens, MAX_SCREENS, screensOf, type CaseStudy, type PreviewKind, type ScreenAs } from "@/lib/content/types";
+import { isLinkedImage, legacyFromScreens, MAX_SCREENS, screensOf, type CaseStudy, type PreviewKind, type ScreenAs } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -229,8 +230,11 @@ function IconButton({
 /* Editor                                                               */
 /* ------------------------------------------------------------------ */
 
-/** One image in the editor: a saved file and/or a new upload (shown via an object URL). */
-type Shot = { id: string; src: string; saved: string; as: ScreenAs };
+/**
+ * One image in the editor: a saved image, a new upload (shown via an object URL) or an image
+ * URL typed in (`url`, posted as screen<i>Url).
+ */
+type Shot = { id: string; src: string; saved: string; url: string; as: ScreenAs };
 let shotSeq = 0;
 const newShotId = () => `shot-${++shotSeq}`;
 
@@ -277,9 +281,11 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
   const [serviceCount, setServiceCount] = useState(Math.max(1, base.services.length));
   const [logo, setLogo] = useState(base.logo);
   const [logoRemoved, setLogoRemoved] = useState(false);
+  const [logoUrl, setLogoUrl] = useState(isLinkedImage(base.logo) ? base.logo : "");
   const logoInput = useRef<HTMLInputElement>(null);
   // The project's images, in order, each with how it's shown.
-  const [shots, setShots] = useState<Shot[]>(() => screensOf(base).map((s) => ({ id: newShotId(), src: s.src, saved: s.src, as: s.as })));
+  const [shots, setShots] = useState<Shot[]>(() => screensOf(base).map((s) => ({ id: newShotId(), src: s.src, saved: s.src, url: isLinkedImage(s.src) ? s.src : "", as: s.as })),
+  );
   // "Devices shown" only matters while there are no images (it picks the generated mock-ups).
   const [preview, setPreview] = useState<PreviewKind>(base.preview);
   const [draft, setDraft] = useState<CaseStudy>(base);
@@ -573,7 +579,7 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
                     setShots((list) => [
                       ...list,
                       // Suggest the next display: a browser first, then phones.
-                      { id: newShotId(), src: "", saved: "", as: list.some((s) => s.as === "browser") || preview === "mobile" ? "phone" : "browser" },
+                      { id: newShotId(), src: "", saved: "", url: "", as: list.some((s) => s.as === "browser") || preview === "mobile" ? "phone" : "browser" },
                     ])
                   }
                   className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 text-xs font-medium text-gray-500 transition-colors hover:border-primary/50 hover:bg-primary/[0.04] hover:text-gray-800"
@@ -591,12 +597,28 @@ function CaseStudyForm({ study, onClose }: { study: CaseStudy | null; onClose: (
                 current={logo}
                 inputRef={logoInput}
                 removed={logoRemoved}
+                url={logoUrl}
+                error={e.logo}
                 onPick={(v) => {
                   setLogoRemoved(false);
+                  setLogoUrl("");
                   setLogo(v);
+                }}
+                onUrl={(v) => {
+                  setLogoUrl(v);
+                  if (isLinkedImage(v)) {
+                    setLogoRemoved(false);
+                    setLogo(v);
+                  } else if (!v) {
+                    // Cleared: a saved upload comes back; a saved link is removed.
+                    const savedLink = isLinkedImage(base.logo);
+                    if (savedLink) setLogoRemoved(true);
+                    setLogo(base.logo && !savedLink && !logoRemoved ? base.logo : "");
+                  }
                 }}
                 onRemove={() => {
                   setLogoRemoved(true);
+                  setLogoUrl("");
                   setLogo("");
                 }}
                 contain
@@ -750,12 +772,6 @@ function ScreenField({
   const meta = SHOW_AS.find((o) => o.value === shot.as)!;
   const label = `Image ${index + 1}`;
 
-  // A new box opens the file picker straight away.
-  useEffect(() => {
-    if (!shot.src && !shot.saved) input.current?.click();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -806,13 +822,23 @@ function ScreenField({
         accept={ACCEPT}
         onChange={(ev) => {
           const url = pick(ev);
-          if (url) onChange({ src: url });
-          // Nothing chosen for a brand-new box: drop it again.
-          else if (!shot.src && !shot.saved && !ev.target.files?.length) onRemove();
+          if (url) onChange({ src: url, url: "" });
         }}
         className="sr-only"
         tabIndex={-1}
       />
+      <UrlField
+        label={`${label} URL`}
+        value={shot.url}
+        onChange={(v) => {
+          // A typed address replaces a picked file.
+          if (input.current) input.current.value = "";
+          // A saved link that's edited isn't kept as it was; a saved upload comes back when the box is cleared.
+          const savedLink = isLinkedImage(shot.saved);
+          onChange({ url: v, saved: savedLink ? "" : shot.saved, src: isLinkedImage(v) ? v : v || savedLink ? "" : shot.saved });
+        }}
+      />
+      <input type="hidden" name={`screen${index}Url`} value={shot.url.trim()} />
       <input type="hidden" name={`screen${index}Saved`} value={shot.saved} />
       <input type="hidden" name={`screen${index}As`} value={shot.as} />
       <p className={cn("text-xs", error ? "font-medium text-danger" : "text-gray-500")}>{error ?? meta.hint}</p>
@@ -828,7 +854,10 @@ function ImageField({
   current,
   inputRef,
   removed,
+  url,
+  error: fieldError,
   onPick,
+  onUrl,
   onRemove,
   contain,
 }: {
@@ -838,11 +867,15 @@ function ImageField({
   current: string;
   inputRef: React.RefObject<HTMLInputElement>;
   removed: boolean;
+  url: string;
+  error?: string;
   onPick: (src: string) => void;
+  onUrl: (url: string) => void;
   onRemove: () => void;
   contain?: boolean;
 }) {
-  const { pick, error } = usePicker();
+  const { pick, error: pickError } = usePicker();
+  const error = pickError ?? fieldError;
   return (
     <div className="space-y-1.5">
       <p className="font-display text-sm font-semibold text-gray-800">{label}</p>
@@ -868,8 +901,44 @@ function ImageField({
         className="sr-only"
         tabIndex={-1}
       />
+      <UrlField
+        label={`${label} URL`}
+        value={url}
+        onChange={(v) => {
+          if (inputRef.current) inputRef.current.value = "";
+          onUrl(v);
+        }}
+      />
+      <input type="hidden" name={`${field}Url`} value={url.trim()} />
       <input type="hidden" name={`${field}Remove`} value={removed ? "1" : ""} />
       <p className={cn("text-xs", error ? "font-medium text-danger" : "text-gray-500")}>{error ?? hint}</p>
+    </div>
+  );
+}
+
+/** "…or an image URL": links an image hosted elsewhere instead of uploading it. */
+function UrlField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const bad = value.trim() !== "" && !isLinkedImage(value.trim());
+  return (
+    <div>
+      <div className="relative">
+        <Link2 className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-gray-400" aria-hidden />
+        <input
+          type="url"
+          inputMode="url"
+          value={value}
+          onChange={(ev) => onChange(ev.target.value)}
+          placeholder="or image URL: https://… or /case_studies/…"
+          aria-label={label}
+          aria-invalid={bad || undefined}
+          spellCheck={false}
+          className={cn(
+            "h-9 w-full rounded-lg border bg-surface pl-8 pr-2.5 text-xs text-gray-800 outline-none transition-colors placeholder:text-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/20",
+            bad ? "border-danger/60" : "border-gray-200",
+          )}
+        />
+      </div>
+      {bad && <p className="mt-1 text-xs font-medium text-danger">Use an https:// address or a path like /case_studies/name.webp</p>}
     </div>
   );
 }

@@ -2,13 +2,47 @@
 
 /* eslint-disable @next/next/no-img-element -- uploaded media is served by our own route */
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion, type MotionValue } from "framer-motion";
-import { mediaProps } from "@/lib/content/media-url";
+import { mediaProps, mediaUrl } from "@/lib/content/media-url";
 import { screensOf, type CaseStudy } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 type Scroll = MotionValue<number> | number;
+
+/**
+ * An uploaded image (resized copy, see lib/content/media-url) that doesn't give up on a hiccup:
+ * if it fails to load it tries once more, then the original file, and only then shows
+ * `fallback` (a generated mock-up) instead of a broken-image icon.
+ */
+function MediaImg({
+  src,
+  maxWidth,
+  sizes,
+  fallback = null,
+  alt,
+  ...rest
+}: { src: string; maxWidth: number; sizes?: string; fallback?: ReactNode } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | "sizes">) {
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => setAttempt(0), [src]);
+  if (attempt > 2) return <>{fallback}</>;
+  const once = mediaUrl(src, maxWidth * 2);
+  // Second try: same size, a fresh URL (skips any cache); third: the original file.
+  const props = attempt === 0 ? mediaProps(src, maxWidth, sizes) : attempt === 1 ? { src: `${once}${once.includes("?") ? "&" : "?"}retry=1` } : { src };
+  return (
+    <img
+      key={attempt}
+      {...props}
+      {...rest}
+      alt={alt ?? ""}
+      // Images linked from other sites: some refuse requests that say which site they're shown on.
+      referrerPolicy={src.startsWith("https://") ? "no-referrer" : undefined}
+      decoding="async"
+      draggable={false}
+      onError={() => window.setTimeout(() => setAttempt((a) => a + 1), attempt === 0 ? 800 : 0)}
+    />
+  );
+}
 
 /**
  * Screen content that can "scroll": `--p` (0–1) moves a tall screenshot from its
@@ -47,10 +81,11 @@ export function ProjectMark({
 }) {
   if (study.logo) {
     return (
-      <img
-        {...mediaProps(study.logo, 160)}
+      <MediaImg
+        src={study.logo}
+        maxWidth={160}
         alt={`${study.name} logo`}
-        decoding="async"
+        fallback={<span className={cn("font-display font-semibold", className)}>{study.name}</span>}
         className={cn("h-7 w-auto object-contain", invert && "brightness-0 invert", className)}
       />
     );
@@ -106,12 +141,13 @@ export function BrowserFrame({
       <div className="relative aspect-[16/10] overflow-hidden bg-white [container-type:size]">
         <Scroller progress={progress}>
           {image ? (
-            <img
-              {...mediaProps(image, 720, "(max-width: 768px) 90vw, 720px")}
+            <MediaImg
+              src={image}
+              maxWidth={720}
+              sizes="(max-width: 768px) 90vw, 720px"
               alt={`${study.name} website`}
-              decoding="async"
               className="block w-full"
-              draggable={false}
+              fallback={<MockWebsite study={study} />}
             />
           ) : (
             <MockWebsite study={study} />
@@ -317,12 +353,12 @@ export function PhoneFrame({
       <div className="relative aspect-[9/19.5] overflow-hidden rounded-[17.3%/8%] bg-white [container-type:size]">
         <Scroller progress={progress}>
           {(src ?? study.mobileImage) ? (
-            <img
-              {...mediaProps(src ?? study.mobileImage, 240)}
+            <MediaImg
+              src={src ?? study.mobileImage}
+              maxWidth={240}
               alt={`${study.name} app`}
-              decoding="async"
               className="block w-full"
-              draggable={false}
+              fallback={<MockApp study={study} variant={variant} />}
             />
           ) : (
             <MockApp study={study} variant={variant} />
@@ -472,11 +508,11 @@ function MockApp({ study, variant }: { study: CaseStudy; variant: 0 | 1 }) {
 /** The admin's own finished image (mock-up, graphic…), fitted into the device area as-is. */
 export function ShowcaseImage({ name, src, className }: { name: string; src: string; className?: string }) {
   return (
-    <img
-      {...mediaProps(src, 760, "(max-width: 768px) 90vw, 760px")}
+    <MediaImg
+      src={src}
+      maxWidth={760}
+      sizes="(max-width: 768px) 90vw, 760px"
       alt={`${name} preview`}
-      decoding="async"
-      draggable={false}
       className={cn("absolute inset-0 size-full object-contain drop-shadow-[0_40px_50px_rgba(15,23,42,0.35)]", className)}
     />
   );

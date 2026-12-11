@@ -12,10 +12,10 @@ import {
   type PreviewKind,
   type Screen,
 } from "@/lib/content/types";
-import { caseStudySchema, officeSchema, officeTitle, OPTIONAL_SETTINGS, siteSettingsSchema, type CaseStudy, type InquiryStatus } from "@/lib/content/types";
+import { caseStudySchema, isLinkedImage, officeSchema, officeTitle, OPTIONAL_SETTINGS, siteSettingsSchema, type CaseStudy, type InquiryStatus } from "@/lib/content/types";
 import { checkCredentials, endAdminSession, requireAdmin, startAdminSession } from "@/lib/server/auth";
 import { permissionForPage } from "@/lib/content/roles";
-import { deleteUpload, saveUpload, UploadError } from "@/lib/server/media";
+import { deleteUpload, saveUpload, UploadError, warmAllVariants } from "@/lib/server/media";
 import { clearReadCache } from "@/lib/server/db";
 import { SEO_PAGES } from "@/lib/content/seo";
 import { APPLICATION_STATUSES, jobFormSchema } from "@/lib/content/careers";
@@ -104,13 +104,15 @@ function refreshPublicSite() {
 /**
  * Admin → Settings → Refresh website: drop every cached copy of the public pages and the
  * server's short data cache, so the next visit to each page is rendered from the database.
- * Returns the main pages so the browser can visit them once and have them rebuilt straight away.
+ * Also makes any missing resized copies of uploaded images. Returns the main pages so the browser can visit them once and have them rebuilt straight away.
  */
 export async function refreshWebsiteAction(): Promise<{ ok: true; paths: string[] } | { ok: false; error: string }> {
   await requireAdmin("settings");
   try {
     clearReadCache();
     refreshPublicSite();
+    // Make any missing resized images (capped: the rest are made on their first visit).
+    await Promise.race([warmAllVariants().catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
     return { ok: true, paths: SEO_PAGES.map((p) => p.path) };
   } catch (error) {
     console.error("[admin] Refresh website failed:", error);
@@ -276,6 +278,9 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
     if (logoFile instanceof File && logoFile.size > 0) {
       logo = await saveUpload(logoFile);
       uploaded.push(logo);
+    } else if (text("logoUrl").trim()) {
+      logo = text("logoUrl").trim();
+      if (!isLinkedImage(logo)) return { fieldErrors: { logo: "Use an https:// image address or a path like /case_studies/name.webp" } };
     } else if (text("logoRemove") === "1") {
       logo = "";
     }
@@ -286,6 +291,13 @@ async function saveCaseStudySave(formData: FormData): Promise<FormState> {
       if (file instanceof File && file.size > 0) {
         src = await saveUpload(file);
         uploaded.push(src);
+      } else if (text(`screen${i}Url`).trim()) {
+        // An image on another site, linked by its address.
+        src = text(`screen${i}Url`).trim();
+        if (!isLinkedImage(src)) {
+          await Promise.all(uploaded.map((p) => deleteUpload(p)));
+          return { error: `Image ${i + 1}: use an https:// image address or a path like /case_studies/name.webp` };
+        }
       } else if (own.has(text(`screen${i}Saved`))) {
         src = text(`screen${i}Saved`);
       }

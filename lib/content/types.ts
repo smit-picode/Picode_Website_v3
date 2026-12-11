@@ -171,11 +171,33 @@ export type PreviewKind = (typeof previewKinds)[number];
 
 /** Uploaded images are served from /api/media/<file>; empty = use the generated preview. */
 export const MEDIA_PATH_RE = /^\/api\/media\/[\w-]+\.(png|jpe?g|webp|avif)$/;
+
+/** An image on another site, linked by its address (https only, so it works on the https site). */
+export function isImageUrl(v: string) {
+  if (v.length > 1000 || /[\s"'<>\\]/.test(v)) return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && !!u.hostname && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
+/** An image in the site's own public folder, e.g. /case_studies/yla.webp (no "..", no query). */
+export const PUBLIC_IMAGE_RE = /^\/(?!api\/|_next\/)(?:[\w-]+\/)*[\w.-]+\.(png|jpe?g|webp|avif|svg)$/i;
+export const isPublicImage = (v: string) => PUBLIC_IMAGE_RE.test(v) && !v.includes("..");
+
+/** An image address typed in the admin: an https URL or a path in the site's public folder. */
+export const isLinkedImage = (v: string) => isImageUrl(v) || isPublicImage(v);
+
+/** An uploaded image (/api/media/…), an https image URL or an image in the public folder. */
+export const isImageSrc = (v: string) => MEDIA_PATH_RE.test(v) || isLinkedImage(v);
+
 const mediaPath = z
   .string()
   .trim()
-  .max(200)
-  .refine((v) => v === "" || MEDIA_PATH_RE.test(v), "Invalid image path")
+  .max(1000)
+  .refine((v) => v === "" || isImageSrc(v), "Use an uploaded image, an https:// image URL or a path like /case_studies/name.webp")
   .default("");
 
 export const caseStudyServiceSchema = z.object({
@@ -193,7 +215,7 @@ export const SCREEN_AS = ["browser", "phone", "image"] as const;
 export type ScreenAs = (typeof SCREEN_AS)[number];
 export const MAX_SCREENS = 6;
 const screenSchema = z.object({
-  src: z.string().trim().min(1).max(200).refine((v) => MEDIA_PATH_RE.test(v), "Invalid image path"),
+  src: z.string().trim().min(1).max(1000).refine(isImageSrc, "Use an uploaded image, an https:// image URL or a path like /case_studies/name.webp"),
   as: z.enum(SCREEN_AS),
 });
 export type Screen = z.infer<typeof screenSchema>;
