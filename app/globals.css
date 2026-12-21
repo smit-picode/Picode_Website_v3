@@ -140,21 +140,24 @@
   }
 
   /* Slim, on-brand scrollbar */
-  html {
-    scrollbar-width: thin;
-    scrollbar-color: rgb(var(--gray-300)) transparent;
+  /* Themed: Firefox only (Chrome's standard props would override the ::-webkit rules below). */
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-width: thin;
+      scrollbar-color: rgb(var(--color-primary) / 0.35) rgb(var(--color-surface-muted));
+    }
   }
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
   }
   ::-webkit-scrollbar-track {
-    background: transparent;
+    background: rgb(var(--color-surface-muted));
   }
   ::-webkit-scrollbar-thumb {
-    border: 3px solid transparent;
+    border: 3px solid rgb(var(--color-surface-muted));
     border-radius: 9999px;
-    background: rgb(var(--gray-300)) padding-box;
+    background: rgb(var(--color-primary) / 0.3) padding-box;
   }
   ::-webkit-scrollbar-thumb:hover {
     background: linear-gradient(rgb(var(--color-primary)), rgb(var(--color-secondary))) padding-box;

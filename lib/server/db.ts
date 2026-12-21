@@ -364,23 +364,36 @@ function hash(text: string) {
   return (h >>> 0).toString(36);
 }
 
-async function setupIsCurrent(): Promise<boolean> {
+/** The setup version the database recorded ("<schema hash>:<steps hash>"), or "" for a new database. */
+async function recordedSetup(): Promise<string> {
   try {
     const { rows } = await whenSlotFree(() => pool().query<{ value: string }>("SELECT value FROM app_meta WHERE key = 'setup_version'"));
-    return rows[0]?.value === SETUP_VERSION;
+    return rows[0]?.value ?? "";
   } catch (error) {
     // 42P01: app_meta doesn't exist yet (brand-new database) — run the full setup.
-    if ((error as { code?: string }).code === "42P01") return false;
+    if ((error as { code?: string }).code === "42P01") return "";
     throw error;
   }
 }
 
 let ready: Promise<void> | null = null;
 
+function recordSetup() {
+  return pool().query("INSERT INTO app_meta (key, value) VALUES ('setup_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [SETUP_VERSION]);
+}
+
 function ensureSchema() {
   ready ??= (async () => {
-    if (await setupIsCurrent()) return;
+    const recorded = await recordedSetup();
+    if (recorded === SETUP_VERSION) return;
     await whenSlotFree(() => pool().query(SCHEMA));
+    // Only the schema changed (e.g. a new table): the CREATE … IF NOT EXISTS above is all that's
+    // needed. Re-running every seed step as well took long enough on the hosted database that
+    // requests timed out and the setup never got recorded, so every request kept retrying it.
+    if (recorded.split(":")[1] === hash(SETUP_STEPS)) {
+      await recordSetup();
+      return;
+    }
     const { migrateLegacyStore } = await import("@/lib/server/store-migrate");
     await migrateLegacyStore(pool());
     const { seedDatabase } = await import("@/lib/server/seeds");
@@ -399,13 +412,28 @@ function ensureSchema() {
     await enableFestivalPopups(pool());
     const { seedRolesIfEmpty } = await import("@/lib/server/roles");
     await seedRolesIfEmpty(pool());
-    await pool().query(
-      "INSERT INTO app_meta (key, value) VALUES ('setup_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-      [SETUP_VERSION],
-    );
+    await recordSetup();
   })().catch((error) => {
     ready = null; // retry on the next request
     throw error;
   });
   return ready;
+}
+
+/**
+ * For /api/health?db=1: whether the database can be reached and is set up. Returns only an
+ * error code (e.g. ECONNREFUSED, 53300 = too many connections, 28P01 = wrong password), never
+ * the message, so nothing about the connection leaks.
+ */
+export async function databaseStatus(): Promise<{ ok: true; ms: number } | { ok: false; code: string; ms: number }> {
+  const t = Date.now();
+  try {
+    await query("SELECT 1");
+    return { ok: true, ms: Date.now() - t };
+  } catch (error) {
+    const e = error as { code?: string; name?: string };
+    console.error("[db] Health check failed:", error);
+    const code = error instanceof DatabaseNotConfiguredError ? "NOT_CONFIGURED" : (e.code ?? e.name ?? "ERROR");
+    return { ok: false, code: String(code).replace(/[^\w.-]/g, "").slice(0, 40), ms: Date.now() - t };
+  }
 }
